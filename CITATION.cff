@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Mapping informal settlements across African cities with open data"
+type: software
+authors:
+  - family-names: "Adu-Asare"
+    given-names: "Alvin Kofi"
+version: "1.0.0"
+date-released: "2026-12-14"
+license: MIT
+repository-code: "https://github.com/alvinkofiaduasare-glitch/informal-settlements-africa"
+url: "https://alvinkofiaduasare-glitch.github.io/informal-settlements-africa/"
+keywords:
+  - informal settlements
+  - deprived areas
+  - Sentinel-2
+  - Sentinel-1
+  - deep learning
+  - transfer learning
+  - accuracy assessment
+  - Africa
+abstract: >-
+  Code for a methods study that tests which open-data method can map informal settlements
+  across African cities from 2017 to 2026. Accra is the development site and six labelled
+  cities are the transfer test. Includes data download, feature building, a morphology-based
+  silver reference, XGBoost and U-Net models, design-based accuracy assessment, transfer
+  experiments, a data release builder and an interactive web map.

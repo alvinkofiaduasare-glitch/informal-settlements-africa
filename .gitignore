@@ -1,0 +1,34 @@
+# Data and intermediate products (large; shared as a separate data release)
+/data/
+/work/
+/outputs/
+*.npy
+*.tif
+*.tiff
+*.gpkg
+*.parquet
+*.joblib
+*.pt
+*.pth
+*.zip
+!webmap/site/data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+presentation/img/
+presentation/*.pptx
+presentation/*.pdf
+
+# Interpreter answer keys must never be published with the packs
+**/analyst_only/
+
+# OS
+.DS_Store
+Thumbs.db

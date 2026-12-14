@@ -1,0 +1,23 @@
+name: informal-settlements
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy>=2.0
+  - pandas>=2.2
+  - scipy
+  - rasterio
+  - geopandas
+  - shapely>=2
+  - pyproj
+  - pyarrow
+  - scikit-learn
+  - xgboost
+  - joblib
+  - matplotlib
+  - pillow
+  - requests
+  - pip
+  - pip:
+      - torch
+      - segmentation-models-pytorch

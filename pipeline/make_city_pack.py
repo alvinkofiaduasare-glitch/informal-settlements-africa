@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Alvin Kofi Adu-Asare
+# SPDX-License-Identifier: MIT
+"""Blind validation pack for a transfer city (~500 cells), stratified by the zero-shot 2023 maps:
+non-built 100, formal/other built 150, DUF outside core 125, core informal 125. Interpreters label all four
+epochs with the Accra codes (1/2/3/9) AND the DUF yes/no attribute in one pass."""
+
+from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
+import sys, os, numpy as np, pandas as pd, geopandas as gpd, rasterio
+from shapely.geometry import box
+from common import *
+
+OUT = f"{MULTI_DIR}/{CITY}/validation/"
+os.makedirs(OUT + "analyst_only", exist_ok=True)
+with rasterio.open(f"{WORK}/deprived_fabric_2023.tif") as r:
+    B = r.read(4)
+with rasterio.open(f"{WORK}/core_informal_2023.tif") as r:
+    C = r.read(2)
+strat = np.full(B.shape, -1)
+strat[B == 0] = 0
+strat[B == 1] = 1
+strat[B == 2] = 2
+strat[C == 2] = 3
+NAMES = [
+    "non-built",
+    "formal/other built",
+    "deprived fabric (not core)",
+    "core informal",
+]
+NS = [100, 150, 125, 125]
+rng = np.random.default_rng(2026)
+rows = []
+for h, n in enumerate(NS):
+    rr, cc = np.where(strat == h)
+    k = rng.choice(len(rr), min(n, len(rr)), replace=False)
+    for i in k:
+        rows.append((h, rr[i], cc[i], int((strat == h).sum())))
+K = pd.DataFrame(rows, columns=["stratum_id", "grid_row", "grid_col", "N_h"])
+K["stratum"] = K.stratum_id.map(dict(enumerate(NAMES)))
+K = K.sample(frac=1, random_state=7).reset_index(drop=True)
+pre = CITY[:2].upper()
+K["cell_id"] = [f"{pre}{i + 1:04d}" for i in range(len(K))]
+K["batch"] = ["B%02d" % (i // 50 + 1) for i in range(len(K))]
+g = gpd.GeoDataFrame(
+    K[["cell_id", "batch"]],
+    geometry=[
+        box(X0 + c * 100, Y1 - (r + 1) * 100, X0 + (c + 1) * 100, Y1 - r * 100)
+        for r, c in zip(K.grid_row, K.grid_col)
+    ],
+    crs=6933,
+).to_crs(4326)
+K["lon"] = g.geometry.centroid.x.round(6).values
+K["lat"] = g.geometry.centroid.y.round(6).values
+K.to_csv(OUT + "analyst_only/validation_key.csv", index=False)
+g.to_file(OUT + "validation_cells.gpkg", driver="GPKG")
+g.to_file(OUT + "validation_cells.kml", driver="KML")
+F = K[["cell_id", "batch", "lon", "lat"]].copy()
+for e in EPOCHS:
+    for c in ["label", "duf", "image_date", "confidence"]:
+        F[f"{c}_{e}"] = ""
+F["flag"] = ""
+F["interpreter"] = ""
+F["notes"] = ""
+for i in ["KO", "YB"]:
+    F.to_csv(OUT + f"validation_labels_{i}.csv", index=False)
+print(CITY, len(K), K.groupby("stratum").N_h.first().to_dict())

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Informal Settlements Atlas</title>
+  <meta name="description" content="District maps of deprived and unplanned neighbourhoods and informal settlements in ten African cities, 2017 to 2026.">
+  <meta name="author" content="Alvin Kofi Adu-Asare">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="home">
+  <header class="bar">
+    <a class="brand" href="#" id="home-link" aria-label="Back to all cities">
+      <img src="img/favicon.svg" alt="" width="30" height="30">
+      <span>Informal Settlements Atlas</span>
+    </a>
+
+    <div class="bar-city">
+      <label class="sr" for="city-select">City</label>
+      <select id="city-select"></select>
+    </div>
+
+    <div class="years" id="years" role="radiogroup" aria-label="Year"></div>
+
+    <nav class="bar-links">
+      <button class="ghost" data-open="help">How to use</button>
+      <button class="ghost" data-open="about">About</button>
+      <button class="ghost" data-open="downloads">Download data</button>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <div id="map" aria-label="Map"></div>
+
+    <section class="home-card" id="home-card" aria-labelledby="home-title">
+      <h1 id="home-title">Deprived and informal neighbourhoods in ten African cities</h1>
+      <p class="lead">Satellite-based maps from 2017 to 2026, summarised by district. Choose a city to start.</p>
+      <div class="city-grid" id="city-grid"></div>
+      <p class="fine">Checked cities were tested against about 500 cells labelled by two interpreters on high-resolution imagery. Unchecked cities are a first look.</p>
+    </section>
+
+    <section class="legend-card" id="legend-card" aria-label="Map options">
+      <div class="view" role="radiogroup" aria-label="View">
+        <button role="radio" data-view="districts" aria-checked="true">District summary</button>
+        <button role="radio" data-view="pixels" aria-checked="false">100 m raster</button>
+      </div>
+      <div id="dist-opts">
+      <button class="lc-toggle" id="lc-toggle" aria-expanded="false" aria-controls="measures"><span class="lc-title">Colour districts by</span><span class="lc-current" id="lc-current"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="measures" id="measures" role="radiogroup" aria-label="Measure"></div>
+      <div class="scale" id="scale"></div>
+      </div>
+      <div id="pix-opts" hidden>
+        <div class="lc-title">Raster layers</div>
+        <label class="switch"><input type="checkbox" id="r-cls" checked><span class="track"></span><span>Built-up and deprived fabric</span></label>
+        <div class="detail-legend"><span><i style="background:#3F6FA8"></i>Other built-up</span><span><i style="background:#D9962B"></i>Deprived/unplanned fabric</span></div>
+        <label class="switch"><input type="checkbox" id="r-core" checked><span class="track"></span><span>Core informal settlement</span></label>
+        <div class="detail-legend"><span><i style="background:#B22D1E"></i>Core informal (indicative)</span></div>
+        <label class="switch"><input type="checkbox" id="r-prob"><span class="track"></span><span>Probability of deprived fabric</span></label>
+        <div class="detail-legend"><span class="pramp"><i></i>0.1 to 1.0</span></div>
+        <label class="opacity">Opacity <input type="range" id="r-op" min="20" max="100" value="85"></label>
+        <p class="hint">Click any cell to see its class in every year.</p>
+      </div>
+      <div class="opts">
+        <label class="switch" id="cells-row"><input type="checkbox" id="cells"><span class="track"></span><span>Checked sample cells</span></label>
+      </div>
+      <div class="bm" role="group" aria-label="Background map">
+        <span>Background</span>
+        <button data-bm="imagery" aria-pressed="true">Imagery</button>
+        <button data-bm="streets" aria-pressed="false">Streets</button>
+        <button data-bm="none" aria-pressed="false">None</button>
+      </div>
+    </section>
+
+    <aside class="side" id="side">
+      <div class="side-body" id="side-body" aria-live="polite"></div>
+    </aside>
+
+    <div class="hover-tip" id="hover-tip" hidden></div>
+    <button class="play" id="play" aria-label="Play through the years">
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg>
+      <span class="lbl">Play</span>
+    </button>
+  </main>
+
+  <dialog id="dlg-help" aria-labelledby="help-title">
+    <form method="dialog" class="x"><button aria-label="Close">&times;</button></form>
+    <h2 id="help-title">How to use the atlas</h2>
+    <ol class="steps">
+      <li><b>Pick a city</b> on the home page or from the menu at the top.</li>
+      <li><b>Pick a year</b> at the top, or press <b>Play</b> to watch 2017 to 2026.</li>
+      <li><b>Choose what to colour</b> the districts by, in the box on the left. Darker means more.</li>
+      <li><b>Point at</b> a district to see its value. <b>Click</b> it for its profile and trend. Click the city name to go back.</li>
+      <li>Switch to <b>100 m raster</b> to see the satellite-based map cells behind the district totals, and click any cell for its history.</li>
+    </ol>
+    <h3>Two measures</h3>
+    <p><b>Deprived/unplanned fabric</b> is built-up land that looks like a dense, unplanned, poorly served neighbourhood from space. It can be mapped with useful accuracy.</p>
+    <p><b>Core informal settlement</b> is what trained interpreters call an informal settlement on very high resolution imagery. It is a smaller, stricter group, and its map is only indicative outside Accra.</p>
+    <p class="note">District figures add up map cells. Maps overstate change between years, so for official reporting use the city-wide sample estimates in the panel.</p>
+  </dialog>
+
+  <dialog id="dlg-about" aria-labelledby="about-title">
+    <form method="dialog" class="x"><button aria-label="Close">&times;</button></form>
+    <h2 id="about-title">About</h2>
+    <p>This atlas comes from a methods study that asked which open-data method can map informal settlements across African cities. Accra was the development site. Kumasi, Lagos, Nairobi, Dar es Salaam, Cape Town and Juba were the test, each with about 500 cells labelled by two interpreters. Kano, Tamale and Monrovia were mapped without labels.</p>
+    <h3>Data</h3>
+    <p>Sentinel-2 and Sentinel-1 imagery from Digital Earth Africa, Google Open Buildings, Overture Maps roads and administrative areas, and IDEAMAPS road-access data, all on a 100 m equal-area grid.</p>
+    <h3>Models</h3>
+    <p>Deprived/unplanned fabric: a stacked model combining an XGBoost classifier and a ResNet-34 U-Net trained in Accra, with labels from the six test cities (Accra uses its own ensemble). Core informal settlement: a second-stage XGBoost trained on visual labels in Accra.</p>
+    <h3>Districts</h3>
+    <p>Boundaries come from Overture Maps (OpenStreetMap and geoBoundaries). Ghanaian cities use district assemblies, Nigerian cities local government areas, Nairobi sub-counties, Dar es Salaam municipal councils, Cape Town wards, Monrovia districts and Juba named neighbourhoods.</p>
+    <p class="cite">Adu-Asare, A. K. (2026). <em>Which open-data method can map informal settlements across African cities?</em></p>
+  </dialog>
+
+  <dialog id="dlg-downloads" aria-labelledby="dl-title">
+    <form method="dialog" class="x"><button aria-label="Close">&times;</button></form>
+    <h2 id="dl-title">Download data</h2>
+    <p>GeoTIFFs use a 100 m equal-area grid (EPSG:6933). Vectors come as GeoPackage and shapefile.</p>
+    <div class="dl-top">
+      <select id="dl-city" aria-label="City"></select>
+      <button class="btn" id="dl-csv">District table (CSV)</button>
+    </div>
+    <div id="dl-list" class="dl-list"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

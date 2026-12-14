@@ -1,0 +1,310 @@
+{
+ "epochs": [
+  2017,
+  2020,
+  2023,
+  2026
+ ],
+ "cities": [
+  {
+   "id": "accra",
+   "name": "Accra",
+   "country": "Ghana",
+   "role": "development",
+   "region": "West Africa",
+   "note": "Development site. Models were trained and tuned here with a silver reference and 1,830 visually labelled cells.",
+   "bounds": [
+    [
+     5.43927822499324,
+     -0.5803933974279172
+    ],
+    [
+     5.88039410248173,
+     0.10099357920108053
+    ]
+   ],
+   "size": [
+    724,
+    471
+   ],
+   "has_zero_shot": false,
+   "n_cells": 1830,
+   "center": [
+    5.659836163737484,
+    -0.23969990911341832
+   ],
+   "unit_name": "District assemblies",
+   "n_units": 36
+  },
+  {
+   "id": "kumasi",
+   "name": "Kumasi",
+   "country": "Ghana",
+   "role": "test",
+   "region": "West Africa",
+   "note": "Labelled test city, 500 cells. Same country as the development site.",
+   "bounds": [
+    [
+     6.519363662137914,
+     -1.8531132046448502
+    ],
+    [
+     6.866954815519216,
+     -1.3969427292484764
+    ]
+   ],
+   "size": [
+    494,
+    379
+   ],
+   "has_zero_shot": true,
+   "n_cells": 500,
+   "center": [
+    6.6931592388285654,
+    -1.6250279669466634
+   ],
+   "unit_name": "District assemblies",
+   "n_units": 22
+  },
+  {
+   "id": "lagos",
+   "name": "Lagos",
+   "country": "Nigeria",
+   "role": "test",
+   "region": "West Africa",
+   "note": "Labelled test city, 500 cells. Window cut to 25 km half-width for disk space.",
+   "bounds": [
+    [
+     6.327330358911349,
+     3.1196145111750555
+    ],
+    [
+     6.721731106735803,
+     3.6375253019936857
+    ]
+   ],
+   "size": [
+    561,
+    430
+   ],
+   "has_zero_shot": true,
+   "n_cells": 500,
+   "center": [
+    6.524530732823576,
+    3.378569906584371
+   ],
+   "unit_name": "Local government areas",
+   "n_units": 23
+  },
+  {
+   "id": "nairobi",
+   "name": "Nairobi",
+   "country": "Kenya",
+   "role": "test",
+   "region": "East Africa",
+   "note": "Labelled test city, 500 cells.",
+   "bounds": [
+    [
+     -1.4819581276676468,
+     36.56271120439655
+    ],
+    [
+     -1.089633701925246,
+     37.081041739160604
+    ]
+   ],
+   "size": [
+    564,
+    427
+   ],
+   "has_zero_shot": true,
+   "n_cells": 500,
+   "center": [
+    -1.2857959147964464,
+    36.82187647177858
+   ],
+   "unit_name": "Sub-counties",
+   "n_units": 23
+  },
+  {
+   "id": "dar",
+   "name": "Dar es Salaam",
+   "country": "Tanzania",
+   "role": "test",
+   "region": "East Africa",
+   "note": "Labelled test city, 500 cells. Zero-shot maps undercount deprived fabric here.",
+   "bounds": [
+    [
+     -7.012701632803607,
+     39.02109180921622
+    ],
+    [
+     -6.61836392759297,
+     39.539227470982695
+    ]
+   ],
+   "size": [
+    561,
+    430
+   ],
+   "has_zero_shot": true,
+   "n_cells": 500,
+   "center": [
+    -6.815532780198288,
+    39.280159640099455
+   ],
+   "unit_name": "Municipal councils",
+   "n_units": 9
+  },
+  {
+   "id": "capetown",
+   "name": "Cape Town",
+   "country": "South Africa",
+   "role": "test",
+   "region": "Southern Africa",
+   "note": "Labelled test city, 500 cells. The only test city with detectable growth 2017 to 2026.",
+   "bounds": [
+    [
+     -34.16043741675478,
+     18.16424050593157
+    ],
+    [
+     -33.68997581369825,
+     18.682346138256232
+    ]
+   ],
+   "size": [
+    477,
+    522
+   ],
+   "has_zero_shot": true,
+   "n_cells": 500,
+   "center": [
+    -33.925206615226514,
+    18.4232933220939
+   ],
+   "unit_name": "Wards",
+   "n_units": 99
+  },
+  {
+   "id": "juba",
+   "name": "Juba",
+   "country": "South Sudan",
+   "role": "test",
+   "region": "East Africa",
+   "note": "Labelled data-poor test city, 500 cells.",
+   "bounds": [
+    [
+     4.74222824995575,
+     31.42622963715948
+    ],
+    [
+     4.978137825787585,
+     31.737611860087025
+    ]
+   ],
+   "size": [
+    338,
+    257
+   ],
+   "has_zero_shot": true,
+   "n_cells": 500,
+   "center": [
+    4.860183037871668,
+    31.581920748623254
+   ],
+   "unit_name": "Neighbourhoods",
+   "n_units": 28
+  },
+  {
+   "id": "kano",
+   "name": "Kano",
+   "country": "Nigeria",
+   "role": "unlabelled",
+   "region": "West Africa",
+   "note": "Mapped but not labelled. Maps are unvalidated.",
+   "bounds": [
+    [
+     11.840328513679594,
+     8.308953334249308
+    ],
+    [
+     12.160988089592442,
+     8.723637404069905
+    ]
+   ],
+   "size": [
+    444,
+    351
+   ],
+   "has_zero_shot": true,
+   "n_cells": 0,
+   "center": [
+    12.000658301636019,
+    8.516295369159607
+   ],
+   "unit_name": "Local government areas",
+   "n_units": 16
+  },
+  {
+   "id": "tamale",
+   "name": "Tamale",
+   "country": "Ghana",
+   "role": "unlabelled",
+   "region": "West Africa",
+   "note": "Data-poor city, mapped but not labelled. Maps are unvalidated.",
+   "bounds": [
+    [
+     9.284630029605514,
+     -0.9949601098764298
+    ],
+    [
+     9.522663243557197,
+     -0.684085631744874
+    ]
+   ],
+   "size": [
+    335,
+    260
+   ],
+   "has_zero_shot": true,
+   "n_cells": 0,
+   "center": [
+    9.403646636581357,
+    -0.8395228708106519
+   ],
+   "unit_name": "District assemblies",
+   "n_units": 5
+  },
+  {
+   "id": "monrovia",
+   "name": "Monrovia",
+   "country": "Liberia",
+   "role": "unlabelled",
+   "region": "West Africa",
+   "note": "Data-poor city, mapped but not labelled. Weak building data. Maps are unvalidated.",
+   "bounds": [
+    [
+     6.159788219440551,
+     -10.983945046323333
+    ],
+    [
+     6.443239975737947,
+     -10.61109480033779
+    ]
+   ],
+   "size": [
+    404,
+    309
+   ],
+   "has_zero_shot": true,
+   "n_cells": 0,
+   "center": [
+    6.301514097589249,
+    -10.797519923330562
+   ],
+   "unit_name": "Districts",
+   "n_units": 5
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "map_area_km2": {
+  "2017": {
+   "built": 118.9,
+   "duf": 5.3,
+   "core": 2.3,
+   "duf_zero_shot": 5.1
+  },
+  "2020": {
+   "built": 152.3,
+   "duf": 6.1,
+   "core": 2.3,
+   "duf_zero_shot": 6.0
+  },
+  "2023": {
+   "built": 188.5,
+   "duf": 6.4,
+   "core": 0.8,
+   "duf_zero_shot": 8.4
+  },
+  "2026": {
+   "built": 188.1,
+   "duf": 7.9,
+   "core": 1.1,
+   "duf_zero_shot": 8.5
+  }
+ }
+}

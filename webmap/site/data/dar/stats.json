@@ -1,0 +1,85 @@
+{
+ "map_area_km2": {
+  "2017": {
+   "built": 855.5,
+   "duf": 76.7,
+   "core": 52.3,
+   "duf_zero_shot": 31.1
+  },
+  "2020": {
+   "built": 958.5,
+   "duf": 73.0,
+   "core": 31.8,
+   "duf_zero_shot": 26.4
+  },
+  "2023": {
+   "built": 1034.1,
+   "duf": 73.8,
+   "core": 11.7,
+   "duf_zero_shot": 38.6
+  },
+  "2026": {
+   "built": 1057.5,
+   "duf": 84.9,
+   "core": 22.4,
+   "duf_zero_shot": 37.3
+  }
+ },
+ "accuracy": {
+  "kind": "transfer",
+  "duf": {
+   "ZS": 0.34,
+   "LOCO": 0.62,
+   "LOCAL": 0.64,
+   "LOCO+LOC": 0.7,
+   "LC_25": 0.67,
+   "LC_50": 0.66,
+   "LC_100": 0.67,
+   "LC_200": 0.69
+  },
+  "core": {
+   "ZS": 0.22,
+   "LOCO": 0.11,
+   "LOCAL": 0.32,
+   "LOCO+LOC": 0.33,
+   "LC_25": 0.17,
+   "LC_50": 0.18,
+   "LC_100": 0.24,
+   "LC_200": 0.3
+  },
+  "note": "F1 against consensus labels, mean of epochs and repeats."
+ },
+ "sample_area_km2": {
+  "duf": {
+   "2017": [
+    103.7,
+    42.5
+   ],
+   "2026": [
+    104.2,
+    42.5
+   ],
+   "change": [
+    0.5,
+    0.0,
+    1.2
+   ]
+  },
+  "core": {
+   "2017": [
+    14.0,
+    12.7
+   ],
+   "2026": [
+    14.0,
+    12.7
+   ],
+   "change": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "note": "Sample estimates from consensus labels, 95% CI half-width."
+ }
+}
