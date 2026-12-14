@@ -10,23 +10,30 @@ usage:
   python mac_unet.py --data DATA_DIR --ref REF_DIR --out OUT_DIR [--epochs 40] [--bench]
 DATA_DIR holds stack10_{2017,2020,2023,2026q}.npy ; REF_DIR holds ref_{2017,2020,2023}.tif
 Outputs in OUT_DIR: oof_unetgpu.npy (3,H,W probabilities, 2023, spatially independent),
-pred_unetgpu_{2017,2020,2023,2026}.npy (3,H,W, mean of the 5 fold models), log.json"""
+pred_unetgpu_{2017,2020,2023,2026}.npy (3,H,W, mean of the 5 fold models), log.json
+
+Stage: 6 (models: the GPU U-Net used in the final ensemble). Accra.
+This run took about 4.2 hours on an Apple M2 Pro (16 GB). The 5 saved models are unetgpu_fold<k>.pt.
+--bench trains 30 steps only and prints the time, to estimate how long a full run will take.
+"""
 
 import argparse, json, os, time, numpy as np, torch, torch.nn.functional as Fn, rasterio
 import segmentation_models_pytorch as smp
 
+# ---- command-line options
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", required=True)
-ap.add_argument("--ref", required=True)
-ap.add_argument("--out", required=True)
+ap.add_argument("--data", required=True)  # folder with the stack10_*.npy files
+ap.add_argument("--ref", required=True)  # folder with the ref_*.tif labels
+ap.add_argument("--out", required=True)  # output folder
 ap.add_argument("--epochs", type=int, default=40)
-ap.add_argument("--bs", type=int, default=32)
+ap.add_argument("--bs", type=int, default=32)  # batch size
 ap.add_argument("--encoder", default="resnet34")
 ap.add_argument("--bench", action="store_true")
-ap.add_argument("--folds", default="0,1,2,3,4")
-ap.add_argument("--no-pretrained", action="store_true")
+ap.add_argument("--folds", default="0,1,2,3,4")  # which folds to train (all by default)
+ap.add_argument("--no-pretrained", action="store_true")  # start from random weights instead of ImageNet
 A = ap.parse_args()
 os.makedirs(A.out, exist_ok=True)
+# Use the Apple GPU if present, otherwise an NVIDIA GPU, otherwise the CPU.
 dev = torch.device(
     "mps"
     if torch.backends.mps.is_available()
@@ -37,10 +44,10 @@ dev = torch.device(
 print("device", dev, flush=True)
 torch.manual_seed(0)
 np.random.seed(0)
-H100, W100, BLOCK, P = 560, 657, 32, 160
-PC = P // 10
-TRAIN = ["2017", "2020", "2023"]
-PRED = {"2017": "2017", "2020": "2020", "2023": "2023", "2026": "2026q"}
+H100, W100, BLOCK, P = 560, 657, 32, 160  # Accra 100 m grid size, block size (cells), patch size (pixels)
+PC = P // 10  # patch size in 100 m cells
+TRAIN = ["2017", "2020", "2023"]  # pooled training years
+PRED = {"2017": "2017", "2020": "2020", "2023": "2023", "2026": "2026q"}  # epoch -> stack used for mapping
 stacks = {
     t: np.load(f"{A.data}/stack10_{t}.npy", mmap_mode="r")
     for t in set(TRAIN) | set(PRED.values())
@@ -58,10 +65,12 @@ fmap = dict(zip(ub, rng.permutation(len(ub)) % 5))
 patches = [
     (pr, pc) for pr in range(0, H100 - PC + 1, PC) for pc in range(0, W100 - PC + 1, PC)
 ]
-pfold = np.array([fmap[(pr // BLOCK) * 1000 + pc // BLOCK] for pr, pc in patches])
+pfold = np.array([fmap[(pr // BLOCK) * 1000 + pc // BLOCK] for pr, pc in patches])  # fold of each patch
 
 
 def get(tag, pr, pc, aug=False):
+    """One training patch (15 x 160 x 160) and its labels repeated from 100 m to 10 m; random
+    rotation and mirroring when aug=True. Missing input values are set to 0."""
     x = np.nan_to_num(
         np.asarray(
             stacks[tag][:, pr * 10 : pr * 10 + P, pc * 10 : pc * 10 + P],
@@ -71,7 +80,7 @@ def get(tag, pr, pc, aug=False):
     y = np.repeat(
         np.repeat(labs[tag][pr : pr + PC, pc : pc + PC], 10, 0), 10, 1
     ).astype("int64")
-    y[y == 255] = -100
+    y[y == 255] = -100  # ignored by both losses
     if aug:
         k = np.random.randint(4)
         x = np.rot90(x, k, (1, 2))
@@ -82,11 +91,12 @@ def get(tag, pr, pc, aug=False):
     return np.ascontiguousarray(x), np.ascontiguousarray(y)
 
 
-W_CLS = torch.tensor([1.0, 1.0, 5.0], device=dev)
-dice = smp.losses.DiceLoss("multiclass", ignore_index=-100)
+W_CLS = torch.tensor([1.0, 1.0, 5.0], device=dev)  # cross-entropy weights: informal x 5
+dice = smp.losses.DiceLoss("multiclass", ignore_index=-100)  # Dice loss rewards overlap of the rare class
 
 
 def make():
+    """A fresh U-Net with a ResNet-34 encoder, 15 input channels and 3 classes."""
     return smp.Unet(
         A.encoder,
         encoder_weights=None if A.no_pretrained else "imagenet",
@@ -96,6 +106,8 @@ def make():
 
 
 def train(train_idx, log):
+    """Train one model on the patches in train_idx; appends run details to `log`."""
+    # Patches with at least 20 % labelled cells, from every training year.
     items = [
         (t, i)
         for t in TRAIN
@@ -108,6 +120,7 @@ def train(train_idx, log):
         ).mean()
         > 0.2
     ]
+    # Patches containing informal cells are drawn 5 times as often.
     w = np.array(
         [
             1
@@ -126,8 +139,9 @@ def train(train_idx, log):
     w /= w.sum()
     net = make()
     opt = torch.optim.AdamW(net.parameters(), 3e-4, weight_decay=1e-4)
-    spe = max(1, len(items) // A.bs)
+    spe = max(1, len(items) // A.bs)  # steps per epoch
     steps = (3 if A.bench else A.epochs) * spe if not A.bench else 30
+    # One-cycle schedule: 10 % warm-up to 1e-3, then a cosine decay.
     sch = torch.optim.lr_scheduler.OneCycleLR(
         opt, 1e-3, total_steps=steps, pct_start=0.1
     )
@@ -139,7 +153,7 @@ def train(train_idx, log):
         x = torch.from_numpy(np.stack(xs)).to(dev)
         y = torch.from_numpy(np.stack(ys)).to(dev)
         out = net(x)
-        loss = Fn.cross_entropy(out, y, weight=W_CLS, ignore_index=-100) + dice(out, y)
+        loss = Fn.cross_entropy(out, y, weight=W_CLS, ignore_index=-100) + dice(out, y)  # CE + Dice
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -156,6 +170,7 @@ def train(train_idx, log):
 
 @torch.no_grad()
 def predict(net, tag, idx, pad=16):
+    """Predict patches idx of stack `tag` with a 16-pixel context margin; returns 100 m probabilities per patch."""
     net.eval()
     S = stacks[tag]
     out = {}
@@ -171,11 +186,12 @@ def predict(net, tag, idx, pad=16):
             .cpu()
             .numpy()[:, pad : pad + P, pad : pad + P]
         )
-        out[i] = p.reshape(3, PC, 10, PC, 10).mean((2, 4))
+        out[i] = p.reshape(3, PC, 10, PC, 10).mean((2, 4))  # 10 m -> 100 m
     return out
 
 
 def to_grid(pred):
+    """Place patch predictions on the full 100 m grid."""
     G = np.full((3, H100, W100), np.nan, "float32")
     for i, p in pred.items():
         pr, pc = patches[i]
@@ -185,8 +201,8 @@ def to_grid(pred):
 
 log = []
 T0 = time.time()
-OOF = np.full((3, H100, W100), np.nan, "float32")
-FULL = {e: np.zeros((3, H100, W100), "float32") for e in PRED}
+OOF = np.full((3, H100, W100), np.nan, "float32")  # 2023 out-of-fold probabilities
+FULL = {e: np.zeros((3, H100, W100), "float32") for e in PRED}  # mean of fold models, per epoch
 folds = [int(k) for k in A.folds.split(",")]
 for k in folds:
     tr = np.flatnonzero(pfold != k)
@@ -197,12 +213,14 @@ for k in folds:
         print("benchmark done:", json.dumps(log[-1]))
         raise SystemExit
     torch.save(net.state_dict(), f"{A.out}/unetgpu_fold{k}.pt")
-    g = to_grid(predict(net, "2023", te))
+    g = to_grid(predict(net, "2023", te))  # held-out fold only, for honest scores
     OOF = np.where(np.isnan(OOF), g, OOF)
     for e, t in PRED.items():
+        # Whole-window prediction of every epoch; each fold model adds 1/5 of the mean.
         FULL[e] += np.nan_to_num(to_grid(predict(net, t, range(len(patches))))) / len(
             folds
         )
+    # Save after every fold so a stopped run keeps its progress.
     np.save(f"{A.out}/oof_unetgpu.npy", OOF)
     json.dump(
         {

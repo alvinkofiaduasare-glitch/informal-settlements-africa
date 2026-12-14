@@ -10,15 +10,20 @@ Arms:  ZS        Accra maps as they are
        LOCO+LOC  other cities + the city's own training folds
        LC_n      LOCO+LOC with n local cells (learning curve); 3 repeats with different block layouts.
 A cell keeps all its epochs in one fold. Threshold: chosen on inner OOF predictions of the training set
-(maximising design-weighted F1, each city's weights normalised to sum 1)."""
+(maximising design-weighted F1, each city's weights normalised to sum 1).
+
+Stage: 16 (helper). The data loading and model functions of transfer_adapt.py as an importable module,
+used by pooled_duf.py. Importing it builds the table D of all labelled cells.
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import numpy as np, pandas as pd, xgboost as xgb, json, sys
 
-UP = f"{LABELS_DIR}/multicity"
+UP = f"{LABELS_DIR}/multicity"  # returned label sheets
 PF = f"{MULTI_DIR}"
 CITIES = ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
 EP = [2017, 2020, 2023, 2026]
+# Build one table of all labelled cells of the six cities, with consensus targets for DUF and core.
 D = []
 for c in CITIES:
     F = pd.read_parquet(f"{WORK_ROOT}/transfer/feat_{c}.parquet")
@@ -33,26 +38,28 @@ for c in CITIES:
         ids = f.cell_id.values
         lab = {i: L[i].loc[ids, f"label_{e}"].values for i in L}
         du = {i: L[i].loc[ids, f"duf_{e}"].values for i in L}
-        ok = np.isin(lab["KO"], ["1", "2", "3"]) & np.isin(lab["YB"], ["1", "2", "3"])
-        dK = (du["KO"] == "Y") | (lab["KO"] == "3")
+        ok = np.isin(lab["KO"], ["1", "2", "3"]) & np.isin(lab["YB"], ["1", "2", "3"])  # both interpreters gave a usable code (1-3)
+        dK = (du["KO"] == "Y") | (lab["KO"] == "3")  # DUF yes for KO (core informal always counts as DUF)
         dY = (du["YB"] == "Y") | (lab["YB"] == "3")
-        f["y_duf"] = np.where(ok & (dK == dY), dK.astype(float), np.nan)
+        f["y_duf"] = np.where(ok & (dK == dY), dK.astype(float), np.nan)  # target = DUF where both agree, missing where they disagree
         cK = lab["KO"] == "3"
         cY = lab["YB"] == "3"
-        f["y_core"] = np.where(ok & (cK == cY), cK.astype(float), np.nan)
+        f["y_core"] = np.where(ok & (cK == cY), cK.astype(float), np.nan)  # target = core informal where both agree
         D.append(f)
 D = pd.concat(D, ignore_index=True)
-D["block"] = D.city + "_" + (D.row // 32).astype(str) + "_" + (D.col // 32).astype(str)
-FE = [c for c in D.columns if c[:3] in ("S2_", "S1_", "P_x", "P_u")]
+D["block"] = D.city + "_" + (D.row // 32).astype(str) + "_" + (D.col // 32).astype(str)  # 3.2 km spatial block, named by city so blocks never span two cities
+FE = [c for c in D.columns if c[:3] in ("S2_", "S1_", "P_x", "P_u")]  # features: S2, S1 and the Accra zero-shot XGB / U-Net probabilities (stacking)
 
 
 def wts(d):
+    # Design weights N_h / n_h, normalised so each city and epoch sums to 1 (cities count equally).
     n = d.groupby(["city", "epoch", "stratum_id"]).cell_id.transform("count")
     w = d.N_h / n
     return w / d.assign(w=w).groupby(["city", "epoch"]).w.transform("sum")
 
 
 def wf1(y, p, w):
+    # Weighted F1, UA and PA of yes/no predictions p against y.
     tp = (w * (p & y)).sum()
     ua = tp / max((w * p).sum(), 1e-12)
     pa = tp / max((w * y).sum(), 1e-12)
@@ -60,6 +67,7 @@ def wf1(y, p, w):
 
 
 def fit(tr, ycol, seed=0):
+    # The stacking learner: a shallow XGBoost (300 trees, depth 3).
     m = xgb.XGBClassifier(
         n_estimators=300,
         max_depth=3,
@@ -94,6 +102,7 @@ def fit_thr(tr, ycol, seed=0):
 
 
 def score(te, ycol, pred):
+    # Design-based scores on a test city, as in score_transfer.py; areas are averaged over the 4 epochs.
     n = te.groupby(["epoch", "stratum_id"]).cell_id.transform("count")
     w = (te.N_h / n).values
     y = te[ycol].values.astype(bool)
@@ -108,6 +117,7 @@ def score(te, ycol, pred):
 
 
 def cell_folds(te, seed):
+    # 5 spatial-block folds of a city's cells (all epochs of a cell share a fold).
     ub = te.block.unique()
     rng = np.random.default_rng(seed)
     fb = dict(zip(ub, rng.permutation(len(ub)) % 5))

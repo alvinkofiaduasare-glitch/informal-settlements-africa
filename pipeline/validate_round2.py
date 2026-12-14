@@ -3,11 +3,20 @@
 """Round-2 independent validation of the strict-informal and broad layers (730 cells, 6 strata from the strict maps
 and 2017-2026 change; none of the cells was used in training). Stehman (2014) estimator for strata != map classes,
 Olofsson-style change-area estimates, inter-rater agreement. Acceptance criteria set on 9 Dec 2026:
-strict informal F1 >= 0.50 (or >= 80% of inter-interpreter agreement) and 95% CI of informal area within ~ +/-25%."""
+strict informal F1 >= 0.50 (or >= 80% of inter-interpreter agreement) and 95% CI of informal area within ~ +/-25%.
+
+Stage: 11 (accuracy, area and change against the visual labels, round 2). Accra.
+Inputs:  round-2 key and the label files validation_labels_KO.csv / _YB.csv in {LABELS_DIR}/validation_round2/;
+         core informal maps strict_<year>.tif, XGBoost and GPU U-Net probabilities.
+Outputs: {WORK_ROOT}/round2_accuracy.csv and round2_validation.json (agreement, accuracy, area and change).
+The strata here are the six sampling strata, not map classes, so every map is scored with the
+Stehman (2014) estimator using each stratum's size N_h.
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import numpy as np, pandas as pd, rasterio, json
 
+# Returned label files (KO, YB = the two interpreters), reordered to match the key.
 U = f"{LABELS_DIR}/validation_round2/"
 key = pd.read_csv(f"{OUT_DIR}/validation_round2/analyst_only/validation_key.csv")
 A = {
@@ -18,18 +27,20 @@ A = {
     for i in ["KO", "YB"]
 }
 EP = [2017, 2020, 2023, 2026]
-SN = sorted(key.stratum.unique())
-st = key.stratum.map({s: i for i, s in enumerate(SN)}).values
-Nh = key.groupby("stratum").N_h.first().reindex(SN).values.astype(float)
+SN = sorted(key.stratum.unique())  # stratum names
+st = key.stratum.map({s: i for i, s in enumerate(SN)}).values  # stratum number of each sample cell
+Nh = key.groupby("stratum").N_h.first().reindex(SN).values.astype(float)  # population size of each stratum (cells)
 N = Nh.sum()
-nh = np.bincount(st)
+nh = np.bincount(st)  # sampled cells per stratum
 r_, c_ = key.grid_row.values, key.grid_col.values
+# GPU U-Net probability files per epoch (2026 = harmonised stack).
 UF = {
     2017: "unetgpu/pred_unetgpu_2017",
     2020: "unetgpu/pred_unetgpu_2020",
     2023: "unetgpu/pred_unetgpu_2023",
     2026: "unetgpu_cpu/pred_unetgpu_2026h",
 }
+# Map classes at the sample cells: core informal layer, and the broad layer from each model and their mean.
 maps = {}
 for e in EP:
     with rasterio.open(f"{WORK_ROOT}/pred_s2-s1_pooled_XGB_{e}.tif") as r:
@@ -44,17 +55,20 @@ for e in EP:
 
 
 def lab(i, e):
+    # Interpreter i's labels for epoch e as 0, 1, 2 (code 9 = no image -> missing).
     v = A[i][f"label_{e}"].values.astype(float)
     v[(v == 9) | ~np.isfinite(v)] = np.nan
     return v - 1
 
 
 def refs(e):
+    # Consensus (both agree) and each interpreter alone.
     a, b = lab("KO", e), lab("YB", e)
     return {"consensus": np.where(a == b, a, np.nan), "KO": a, "YB": b}
 
 
 def est(y, m):
+    # Stratified estimate of the population mean of y over cells m, and its variance.
     tot = var = 0
     for h in range(len(SN)):
         s = (st == h) & m
@@ -66,6 +80,7 @@ def est(y, m):
 
 
 def ratio(y, x, m):
+    # Ratio estimator (user's / producer's accuracy) with its standard error.
     Y, _ = est(y, m)
     Xx, _ = est(x, m)
     R = Y / Xx
@@ -79,6 +94,7 @@ def ratio(y, x, m):
 
 
 def stehman(mp, rf):
+    # Overall accuracy, per-class UA, PA, F1 and reference area (km2) with 95 % intervals.
     m = np.isfinite(rf)
     rf_ = np.where(m, rf, -9)
     out = {}
@@ -104,6 +120,7 @@ def stehman(mp, rf):
 
 
 def kappa(a, b):
+    # Inter-rater agreement (Cohen's kappa) and informal-class F1 between interpreters.
     m = np.isfinite(a) & np.isfinite(b)
     a, b = a[m].astype(int), b[m].astype(int)
     cm = np.zeros((3, 3))
@@ -157,6 +174,7 @@ T.to_csv(f"{WORK_ROOT}/round2_accuracy.csv", index=False)
 
 # change 2017 -> 2026 (and 2017->2023) in informal area, per interpreter and consensus; plus accuracy of the strict-map change classes
 def chg(a, b):
+    # Net change, gain and loss of informal area (km2) between two epochs from paired labels, with 95 % intervals.
     m = np.isfinite(a) & np.isfinite(b)
     y = (b == 2).astype(float) - (a == 2).astype(float)
     t, v = est(y, m)
@@ -183,11 +201,13 @@ for e0, e1 in [(2017, 2020), (2020, 2023), (2023, 2026), (2017, 2023), (2017, 20
 
 # map change-class accuracy (strict layer, 2017->2026): classes stable/gain/loss/never
 def cc(x0, x1):
+    # Change class of a cell: 0 stable informal, 1 gain, 2 loss, 3 never informal.
     return np.where(
         (x0 == 2) & (x1 == 2), 0, np.where(x1 == 2, 1, np.where(x0 == 2, 2, 3))
     )
 
 
+# Accuracy of the map's own change classes 2017 -> 2026 (does the map find real gains and losses?).
 mc = cc(maps[(2017, "Strict layer")], maps[(2026, "Strict layer")]).astype(float)
 R["change_class_acc"] = {}
 for rv in ["consensus", "KO", "YB"]:

@@ -4,23 +4,33 @@
 blind interpreter labels. Strata come from the 2023 zero-shot map, so for every epoch and map the stratified
 estimator with weights N_h/n_h is used (map classes need not equal strata). SEs: stratified bootstrap (1,000).
 Reference per epoch: core = label 3; DUF = duf Y (label 3 implies Y); built = label 2 or 3; label 9 excluded.
-Reference sets: each interpreter alone, and consensus (cells where both agree on that variable)."""
+Reference sets: each interpreter alone, and consensus (cells where both agree on that variable).
+
+Stage: 16 (transfer test: scoring of the zero-shot maps).
+Inputs:  per city: the key (analyst_only), the two returned label sheets in {LABELS_DIR}/multicity/<city>/validation/,
+         and the zero-shot maps in {WORK_ROOT}/<city>/.
+Outputs: {MULTI_DIR}/transfer_scores_zero_shot.csv (UA, PA, F1, OA, areas per city, epoch, reference and map)
+         and {MULTI_DIR}/interpreter_agreement.csv.
+Run:     python pipeline/score_transfer.py [cities]   (default: the six labelled cities)
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, json, numpy as np, pandas as pd, rasterio
 from sklearn.metrics import cohen_kappa_score
 
-UP = f"{LABELS_DIR}/multicity"
+UP = f"{LABELS_DIR}/multicity"  # returned label sheets
 PF = f"{MULTI_DIR}"
 WK = f"{WORK_ROOT}"
 CITIES = sys.argv[1:] or ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
 EP = [2017, 2020, 2023, 2026]
 UT = {2017: "2017", 2020: "2020", 2023: "2023", 2026: "2026h"}
 rng = np.random.default_rng(2026)
-B = 1000
+B = 1000  # bootstrap repetitions for the standard errors
 
 
 def maps(c, e, r, k):
+    # Yes/no map layers at the sample cells: DUF from the ensemble, XGBoost alone and U-Net alone,
+    # core informal (alone and only inside DUF) and built-up.
     with rasterio.open(f"{WK}/{c}/deprived_fabric_{e}.tif") as d:
         ens = d.read(4)[r, k]
     with rasterio.open(f"{WK}/{c}/core_informal_{e}.tif") as d:
@@ -43,6 +53,7 @@ def est(m, ref, w, h):
     """weighted UA, PA, F1, OA for binary map m vs ref; ref area (cells) ; bootstrap SE of F1 and area"""
 
     def f(idx):
+        # Scores on a set of sample rows idx, weighting each cell by N_h / n_h.
         mm, rr, ww = m[idx], ref[idx], w[idx]
         tp = (ww * (mm & rr)).sum()
         ua = tp / max((ww * mm).sum(), 1e-9)
@@ -52,6 +63,7 @@ def est(m, ref, w, h):
         return ua, pa, f1, oa, (ww * rr).sum(), (ww * mm).sum()
 
     base = f(np.arange(len(m)))
+    # Stratified bootstrap: resample cells with replacement inside each stratum.
     groups = [np.where(h == g)[0] for g in np.unique(h)]
     bs = []
     for _ in range(B):
@@ -81,22 +93,22 @@ for c in CITIES:
         for i in ["KO", "YB"]
     }
     r, k = K.grid_row.values, K.grid_col.values
-    h = K.stratum_id.values
-    Nh = K.groupby("stratum_id").N_h.first()
+    h = K.stratum_id.values  # stratum of each sample cell
+    Nh = K.groupby("stratum_id").N_h.first()  # stratum sizes (cells in the map)
     for e in EP:
         M = maps(c, e, r, k)
         lab = {i: L[i][f"label_{e}"].astype(str).values for i in L}
         duf = {i: L[i][f"duf_{e}"].astype(str).values for i in L}
-        valid = {i: np.isin(lab[i], ["1", "2", "3"]) for i in L}
+        valid = {i: np.isin(lab[i], ["1", "2", "3"]) for i in L}  # codes 1-3 are usable; 9 or blank are not
         refs = {}
         for i in L:
             refs[i] = dict(
                 core=lab[i] == "3",
-                duf=(duf[i] == "Y") | (lab[i] == "3"),
+                duf=(duf[i] == "Y") | (lab[i] == "3"),  # core informal always counts as DUF
                 built=np.isin(lab[i], ["2", "3"]),
                 ok=valid[i],
             )
-        both = valid["KO"] & valid["YB"]
+        both = valid["KO"] & valid["YB"]  # cells both interpreters could label
         a3 = both & (lab["KO"] == lab["YB"])
         ad = both & (refs["KO"]["duf"] == refs["YB"]["duf"])
         agree.append(
@@ -114,6 +126,7 @@ for c in CITIES:
                 core_YB=int(refs["YB"]["core"][both].sum()),
             )
         )
+        # Three reference sets; consensus keeps only cells where both agree on that variable.
         sets = {
             "KO": {v: (refs["KO"][v], valid["KO"]) for v in ["core", "duf", "built"]},
             "YB": {v: (refs["YB"][v], valid["YB"]) for v in ["core", "duf", "built"]},
@@ -133,8 +146,8 @@ for c in CITIES:
             for mname, mv in M.items():
                 var = mname.split("_")[0]
                 ref, ok = S[var]
-                nh = pd.Series(h[ok]).value_counts()
-                w = np.array([Nh[g] / nh[g] for g in h[ok]])
+                nh = pd.Series(h[ok]).value_counts()  # usable sample cells per stratum
+                w = np.array([Nh[g] / nh[g] for g in h[ok]])  # design weight of each usable cell
                 res = est(mv[ok], ref[ok], w, h[ok])
                 rows.append(
                     dict(

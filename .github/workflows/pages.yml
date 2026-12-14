@@ -5,17 +5,17 @@ name: Deploy atlas to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
+    paths:  # only when the site or this workflow changes
       - "webmap/site/**"
       - ".github/workflows/pages.yml"
-  workflow_dispatch:
+  workflow_dispatch:  # also allows a manual run from the Actions tab
 
-permissions:
+permissions:  # read the code, write to Pages
   contents: read
   pages: write
   id-token: write
 
-concurrency:
+concurrency:  # a newer push cancels a deployment still running
   group: pages
   cancel-in-progress: true
 
@@ -26,10 +26,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/checkout@v7  # get the repository
+      - uses: actions/configure-pages@v6  # set up Pages for this repository
+      - uses: actions/upload-pages-artifact@v5  # pack the site folder
         with:
           path: webmap/site
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v5  # publish it

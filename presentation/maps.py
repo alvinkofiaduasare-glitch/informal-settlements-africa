@@ -1,5 +1,9 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
+# Stage: 19 (seminar slides): map images for the deck.
+# Run from presentation/: python maps.py
+# Outputs: img/map_accra_2023.png, img/map_<city>_2023.png (pooled DUF map per city), img/africa_locator.png
+# and a dark-background version africa_locator_dark.png (needs dl/ne.geojson, Natural Earth countries).
 import sys
 from pathlib import Path
 
@@ -25,6 +29,8 @@ C = {
 }
 
 
+# Combine a DUF class map and, optionally, a core informal map into one 5-colour map:
+# 0 sea/no data, 1 non-built, 2 formal/other built, 3 DUF, 4 core informal (drawn on top).
 def classmap(dpath, cpath=None, band=4):
     r = rasterio.open(dpath)
     a = r.read(band)
@@ -42,8 +48,8 @@ cmap = ListedColormap([C["sea"], C["nb"], C["formal"], C["duf"], C["core"]])
 # Accra
 base = f"{OUT_DIR}/deliverables_accra/01_rasters/"
 m, r = classmap(base + "deprived_fabric_2023.tif", base + "core_informal_2023.tif")
-w = rasterio.open(f"{WORK_ROOT}/feat_s2_2023.tif").read(16)
-m[(w > 0) & (m == 1)] = 0
+w = rasterio.open(f"{WORK_ROOT}/feat_s2_2023.tif").read(16)  # band 16 = MNDWI (water index)
+m[(w > 0) & (m == 1)] = 0  # non-built cells that are water are shown as sea
 m[~np.isfinite(w)] = 0
 fig = plt.figure(figsize=(9, 7.7), dpi=220)
 ax = fig.add_axes([0, 0, 1, 1])
@@ -64,6 +70,7 @@ ax.text(x0 + 5000, y0 + 900, "10 km", ha="center", color=INK, fontsize=11)
 fig.savefig("img/map_accra_2023.png", facecolor=C["sea"])
 plt.close(fig)
 # small multiples, pooled DUF 2023 (band 2 class)
+# city id and display name of each small map
 cities = [
     ("kumasi", "Kumasi"),
     ("lagos", "Lagos"),
@@ -156,6 +163,7 @@ ax.set_xlim(-20, 55)
 ax.set_ylim(-37, 38)
 ax.set_axis_off()
 fig.savefig("img/africa_locator.png", transparent=True)
+# Dark version: recolour the labels and points for a dark slide background.
 for t in ax.texts:
     t.set_color("#E8E9E4" if t.get_color() == INK else "#9AA7B2")
 for c in ax.collections[1:]:

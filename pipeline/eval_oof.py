@@ -1,7 +1,13 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
 """Re-evaluate out-of-fold probabilities with prior-shift correction (Saerens et al. 2002):
-models were trained on class-balanced samples, so posteriors are rescaled by (true training prior / sample prior)."""
+models were trained on class-balanced samples, so posteriors are rescaled by (true training prior / sample prior).
+
+Stage: 6 (model comparison table). Accra 2023.
+Inputs:  {WORK_ROOT}/oof_s2*.npy (ml_cv.py), oof_s2-s1_pooled_*.npy (ml_pooled.py), oof_unet_*.npy (unet_cv.py).
+Outputs: {WORK_ROOT}/model_comparison.csv (one row per feature set, model and correction) and
+         model_comparison_full.json (all scores, including per fold). This is the model comparison table.
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, os, json, glob, numpy as np, pandas as pd
@@ -11,6 +17,7 @@ rows = []
 
 
 def prior_correct(P, y, fold):
+    """Rescale each fold's probabilities by (class share in its training folds / 1/3), then renormalise."""
     Q = np.empty_like(P)
     for k in np.unique(fold):
         tr = fold != k
@@ -21,11 +28,12 @@ def prior_correct(P, y, fold):
 
 
 out = {}
+# ---- single-year tabular models, with and without the correction
 for f in sorted(glob.glob(f"{WORK_ROOT}/oof_s2*.npy")):
     if "pooled" in f:
-        continue
+        continue  # handled below
     d = np.load(f, allow_pickle=True).item()
-    tag = f.split("oof_")[1][:-4]
+    tag = f.split("oof_")[1][:-4]  # feature-set name from the file name
     for m in ["LR", "RF", "XGB", "SVM"]:
         for corr in [False, True]:
             P = d[m]
@@ -98,10 +106,10 @@ for M in ["XGB", "RF"]:
 import rasterio
 
 for f in sorted(glob.glob(f"{WORK_ROOT}/oof_unet_*.npy")):
-    G = np.load(f)
+    G = np.load(f)  # U-Net out-of-fold probabilities as a 3 x rows x cols grid
     tag = f.split("oof_")[1][:-4]
     d = np.load(f"{WORK_ROOT}/oof_s2.npy", allow_pickle=True).item()
-    idx = d["idx"]
+    idx = d["idx"]  # score the U-Net on exactly the same cells as the tabular models
     P = G.reshape(3, -1)[:, idx].T
     ok = np.isfinite(P).all(1)
     for corr in [False, True]:

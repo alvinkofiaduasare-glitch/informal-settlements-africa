@@ -2,7 +2,15 @@
 # SPDX-License-Identifier: MIT
 """Blind validation pack for a transfer city (~500 cells), stratified by the zero-shot 2023 maps:
 non-built 100, formal/other built 150, DUF outside core 125, core informal 125. Interpreters label all four
-epochs with the Accra codes (1/2/3/9) AND the DUF yes/no attribute in one pass."""
+epochs with the Accra codes (1/2/3/9) AND the DUF yes/no attribute in one pass.
+
+Stage: 15 (transfer test: one blind validation pack per city).
+Inputs:  {WORK}/deprived_fabric_2023.tif and core_informal_2023.tif (zero-shot maps of the city).
+Outputs: {MULTI_DIR}/<city>/validation/: validation_cells.gpkg and .kml, one blank label sheet per interpreter
+         (validation_labels_KO.csv, _YB.csv), and analyst_only/validation_key.csv (never sent).
+Protocol for the interpreters: docs/protocols/04_transfer_city_labelling.md.
+Run:     CITY=kumasi python pipeline/make_city_pack.py
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, os, numpy as np, pandas as pd, geopandas as gpd, rasterio
@@ -15,6 +23,7 @@ with rasterio.open(f"{WORK}/deprived_fabric_2023.tif") as r:
     B = r.read(4)
 with rasterio.open(f"{WORK}/core_informal_2023.tif") as r:
     C = r.read(2)
+# Stratum of each cell from the zero-shot maps: 0 non-built, 1 formal, 2 DUF only, 3 core informal.
 strat = np.full(B.shape, -1)
 strat[B == 0] = 0
 strat[B == 1] = 1
@@ -26,20 +35,20 @@ NAMES = [
     "deprived fabric (not core)",
     "core informal",
 ]
-NS = [100, 150, 125, 125]
+NS = [100, 150, 125, 125]  # cells drawn per stratum (fewer if a stratum is smaller)
 rng = np.random.default_rng(2026)
 rows = []
 for h, n in enumerate(NS):
     rr, cc = np.where(strat == h)
     k = rng.choice(len(rr), min(n, len(rr)), replace=False)
     for i in k:
-        rows.append((h, rr[i], cc[i], int((strat == h).sum())))
+        rows.append((h, rr[i], cc[i], int((strat == h).sum())))  # N_h = stratum size, for the estimators
 K = pd.DataFrame(rows, columns=["stratum_id", "grid_row", "grid_col", "N_h"])
 K["stratum"] = K.stratum_id.map(dict(enumerate(NAMES)))
-K = K.sample(frac=1, random_state=7).reset_index(drop=True)
-pre = CITY[:2].upper()
+K = K.sample(frac=1, random_state=7).reset_index(drop=True)  # shuffle so the stratum cannot be guessed from the cell order
+pre = CITY[:2].upper()  # cell ids start with the city's first two letters, e.g. KU0001
 K["cell_id"] = [f"{pre}{i + 1:04d}" for i in range(len(K))]
-K["batch"] = ["B%02d" % (i // 50 + 1) for i in range(len(K))]
+K["batch"] = ["B%02d" % (i // 50 + 1) for i in range(len(K))]  # batches of 50 cells
 g = gpd.GeoDataFrame(
     K[["cell_id", "batch"]],
     geometry=[
@@ -53,6 +62,7 @@ K["lat"] = g.geometry.centroid.y.round(6).values
 K.to_csv(OUT + "analyst_only/validation_key.csv", index=False)
 g.to_file(OUT + "validation_cells.gpkg", driver="GPKG")
 g.to_file(OUT + "validation_cells.kml", driver="KML")
+# Blank sheet: for every epoch a code (1/2/3/9), DUF yes/no, image date and confidence.
 F = K[["cell_id", "batch", "lon", "lat"]].copy()
 for e in EPOCHS:
     for c in ["label", "duf", "image_date", "confidence"]:

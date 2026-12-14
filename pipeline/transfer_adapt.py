@@ -10,15 +10,22 @@ Arms:  ZS        Accra maps as they are
        LOCO+LOC  other cities + the city's own training folds
        LC_n      LOCO+LOC with n local cells (learning curve); 3 repeats with different block layouts.
 A cell keeps all its epochs in one fold. Threshold: chosen on inner OOF predictions of the training set
-(maximising design-weighted F1, each city's weights normalised to sum 1)."""
+(maximising design-weighted F1, each city's weights normalised to sum 1).
+
+Stage: 16 (transfer test: can local labels or other cities fix the transfer?).
+Inputs:  {WORK_ROOT}/transfer/feat_<city>.parquet (extract_labelled.py), returned label sheets,
+         {MULTI_DIR}/transfer_scores_zero_shot.csv (score_transfer.py, for the ZS arm).
+Outputs: {MULTI_DIR}/transfer_scores_adaptation.csv: F1, UA, PA and areas per target, city, arm and repeat.
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import numpy as np, pandas as pd, xgboost as xgb, json, sys
 
-UP = f"{LABELS_DIR}/multicity"
+UP = f"{LABELS_DIR}/multicity"  # returned label sheets
 PF = f"{MULTI_DIR}"
 CITIES = ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
 EP = [2017, 2020, 2023, 2026]
+# Build one table of all labelled cells of the six cities, with consensus targets for DUF and core.
 D = []
 for c in CITIES:
     F = pd.read_parquet(f"{WORK_ROOT}/transfer/feat_{c}.parquet")
@@ -33,26 +40,28 @@ for c in CITIES:
         ids = f.cell_id.values
         lab = {i: L[i].loc[ids, f"label_{e}"].values for i in L}
         du = {i: L[i].loc[ids, f"duf_{e}"].values for i in L}
-        ok = np.isin(lab["KO"], ["1", "2", "3"]) & np.isin(lab["YB"], ["1", "2", "3"])
-        dK = (du["KO"] == "Y") | (lab["KO"] == "3")
+        ok = np.isin(lab["KO"], ["1", "2", "3"]) & np.isin(lab["YB"], ["1", "2", "3"])  # both interpreters gave a usable code (1-3)
+        dK = (du["KO"] == "Y") | (lab["KO"] == "3")  # DUF yes for KO (core informal always counts as DUF)
         dY = (du["YB"] == "Y") | (lab["YB"] == "3")
-        f["y_duf"] = np.where(ok & (dK == dY), dK.astype(float), np.nan)
+        f["y_duf"] = np.where(ok & (dK == dY), dK.astype(float), np.nan)  # target = DUF where both agree, missing where they disagree
         cK = lab["KO"] == "3"
         cY = lab["YB"] == "3"
-        f["y_core"] = np.where(ok & (cK == cY), cK.astype(float), np.nan)
+        f["y_core"] = np.where(ok & (cK == cY), cK.astype(float), np.nan)  # target = core informal where both agree
         D.append(f)
 D = pd.concat(D, ignore_index=True)
-D["block"] = D.city + "_" + (D.row // 32).astype(str) + "_" + (D.col // 32).astype(str)
-FE = [c for c in D.columns if c[:3] in ("S2_", "S1_", "P_x", "P_u")]
+D["block"] = D.city + "_" + (D.row // 32).astype(str) + "_" + (D.col // 32).astype(str)  # 3.2 km spatial block, named by city so blocks never span two cities
+FE = [c for c in D.columns if c[:3] in ("S2_", "S1_", "P_x", "P_u")]  # features: S2, S1 and the Accra zero-shot XGB / U-Net probabilities (stacking)
 
 
 def wts(d):
+    # Design weights N_h / n_h, normalised so each city and epoch sums to 1 (cities count equally).
     n = d.groupby(["city", "epoch", "stratum_id"]).cell_id.transform("count")
     w = d.N_h / n
     return w / d.assign(w=w).groupby(["city", "epoch"]).w.transform("sum")
 
 
 def wf1(y, p, w):
+    # Weighted F1, UA and PA of yes/no predictions p against y.
     tp = (w * (p & y)).sum()
     ua = tp / max((w * p).sum(), 1e-12)
     pa = tp / max((w * y).sum(), 1e-12)
@@ -60,6 +69,7 @@ def wf1(y, p, w):
 
 
 def fit(tr, ycol, seed=0):
+    # The stacking learner: a shallow XGBoost (300 trees, depth 3).
     m = xgb.XGBClassifier(
         n_estimators=300,
         max_depth=3,
@@ -94,6 +104,7 @@ def fit_thr(tr, ycol, seed=0):
 
 
 def score(te, ycol, pred):
+    # Design-based scores on a test city, as in score_transfer.py; areas are averaged over the 4 epochs.
     n = te.groupby(["epoch", "stratum_id"]).cell_id.transform("count")
     w = (te.N_h / n).values
     y = te[ycol].values.astype(bool)
@@ -108,6 +119,7 @@ def score(te, ycol, pred):
 
 
 def cell_folds(te, seed):
+    # 5 spatial-block folds of a city's cells (all epochs of a cell share a fold).
     ub = te.block.unique()
     rng = np.random.default_rng(seed)
     fb = dict(zip(ub, rng.permutation(len(ub)) % 5))
@@ -115,7 +127,7 @@ def cell_folds(te, seed):
 
 
 rows = []
-ZS = pd.read_csv(f"{PF}/transfer_scores_zero_shot.csv")
+ZS = pd.read_csv(f"{PF}/transfer_scores_zero_shot.csv")  # zero-shot scores, copied in as the ZS arm
 for ycol, zmap in [("y_duf", "duf_ensemble"), ("y_core", "core")]:
     for c in CITIES:
         d = D[D[ycol].notna()]
@@ -133,13 +145,14 @@ for ycol, zmap in [("y_duf", "duf_ensemble"), ("y_core", "core")]:
                 PA=z.PA.mean(),
             )
         )
-        m, t = fit_thr(other, ycol)
+        m, t = fit_thr(other, ycol)  # LOCO: train on the other five cities only
         p = m.predict_proba(te[FE])[:, 1] >= t
         rows.append(
             dict(
                 target=ycol[2:], city=c, arm="LOCO", rep=0, thr=t, **score(te, ycol, p)
             )
         )
+        # Local arms: 5-fold spatial CV inside the test city, repeated with 3 block layouts.
         for rep in range(3):
             fo = cell_folds(te, 100 + rep)
             for arm in ["LOCAL", "LOCO+LOC"] + [f"LC_{n}" for n in (25, 50, 100, 200)]:
@@ -153,12 +166,12 @@ for ycol, zmap in [("y_duf", "duf_ensemble"), ("y_core", "core")]:
                         if n >= len(cells):
                             skip = True
                             break
-                        keep = np.random.default_rng(rep * 10 + k).choice(
+                        keep = np.random.default_rng(rep * 10 + k).choice(  # learning curve: keep n random local training cells
                             cells, n, replace=False
                         )
                         trl = trl[trl.cell_id.isin(keep)]
-                    tr = trl if arm == "LOCAL" else pd.concat([other, trl])
-                    if tr[ycol].sum() < 5:
+                    tr = trl if arm == "LOCAL" else pd.concat([other, trl])  # LOCAL uses own cells only; the others add the other cities
+                    if tr[ycol].sum() < 5:  # too few positive cells to train: predict 'no'
                         pred[fo == k] = False
                         continue
                     m, t = fit_thr(tr, ycol, rep)

@@ -1,19 +1,26 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Add slide transitions and click-by-click fade-in builds to shapes named anim<N>_*."""
+"""Add slide transitions and click-by-click fade-in builds to shapes named anim<N>_*.
+
+Stage: 19 (seminar slides; run after build.js).
+Usage:   python presentation/animate.py <deck.pptx> <output.pptx>
+Section dividers (layout SECTION_DARK) get a push transition, other slides a fade. Shapes named anim1_..., anim2_...
+appear on click 1, 2, ... (all shapes with the same number appear together).
+"""
 
 import re, sys, zipfile, shutil, os
 
 src, dst = sys.argv[1], sys.argv[2]
 zin = zipfile.ZipFile(src)
-zout = zipfile.ZipFile(dst + ".tmp", "w", zipfile.ZIP_DEFLATED)
+zout = zipfile.ZipFile(dst + ".tmp", "w", zipfile.ZIP_DEFLATED)  # written to a temporary file, renamed at the end
 
 DARK_TRANS = '<p:transition spd="slow"><p:push dir="u"/></p:transition>'
 FADE_TRANS = '<p:transition spd="med"><p:fade/></p:transition>'
 
 
+# Build the PowerPoint <p:timing> XML: one click per group, each shape fading in over 0.5 s.
 def timing(groups):
-    nid = [2]
+    nid = [2]  # ids 1 and 2 are used by the root and main sequence nodes
 
     def n():
         nid[0] += 1
@@ -26,7 +33,7 @@ def timing(groups):
         effs = []
         for k, sp in enumerate(ids):
             e, s1, s2 = n(), n(), n()
-            node = "clickEffect" if k == 0 else "withEffect"
+            node = "clickEffect" if k == 0 else "withEffect"  # first shape starts on the click, the rest follow it 60 ms apart
             effs.append(
                 f'<p:par><p:cTn id="{e}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="{node}">'
                 f'<p:stCondLst><p:cond delay="{k * 60}"/></p:stCondLst><p:childTnLst>'
@@ -53,14 +60,14 @@ def timing(groups):
 
 
 # which layouts are dark (section dividers get push transition)
-layout_of = {}
+layout_of = {}  # slide -> layout file, read from each slide's relationships
 for name in zin.namelist():
     m = re.match(r"ppt/slides/_rels/(slide\d+)\.xml\.rels", name)
     if m:
         rel = zin.read(name).decode()
         lm = re.search(r"slideLayouts/(slideLayout\d+)\.xml", rel)
         layout_of[m.group(1)] = lm.group(1) if lm else None
-layout_names = {}
+layout_names = {}  # layout file -> layout name
 for name in zin.namelist():
     m = re.match(r"ppt/slideLayouts/(slideLayout\d+)\.xml$", name)
     if m:
@@ -68,14 +75,17 @@ for name in zin.namelist():
         nm = re.search(r'<p:cSld name="([^"]*)"', x)
         layout_names[m.group(1)] = nm.group(1) if nm else ""
 
+# Copy every part of the deck; slides get their transition and animations added.
 for item in zin.infolist():
     data = zin.read(item.filename)
     m = re.match(r"ppt/slides/(slide\d+)\.xml$", item.filename)
     if m:
         x = data.decode()
         groups = {}
+        # left-over loop, does nothing
         for sid, nm in re.findall(r'<p:cNvPr id="(\d+)" name="anim(\d+)_[^"]*"', x):
             pass
+        # group shape ids by the number in their anim<N>_ name
         for mm in re.finditer(r'<p:cNvPr id="(\d+)" name="(anim(\d+)_[^"]*)"', x):
             groups.setdefault(int(mm.group(3)), []).append(mm.group(1))
         lay = layout_names.get(layout_of.get(m.group(1)), "")

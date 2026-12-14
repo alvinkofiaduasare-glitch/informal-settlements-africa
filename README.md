@@ -30,7 +30,11 @@ release/        builds the public data release and the web map data
 webmap/         Informal Settlements Atlas: static site plus a small local server
 presentation/   figure and deck scripts for the seminar slides
 docs/protocols/ interpreter protocols for each labelling round
+docs/CODE_GUIDE.md  what every script does, its stage, inputs and outputs
 ```
+
+Every script begins with a header (stage, inputs, outputs, how to run it) and has comments on each step.
+See [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md) for the full list and the codes used in the files.
 
 ## Installation
 

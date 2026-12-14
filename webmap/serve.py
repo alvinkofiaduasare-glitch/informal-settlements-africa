@@ -25,8 +25,8 @@ import sys
 import urllib.parse
 import zipfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SITE = os.path.join(HERE, "site")
+HERE = os.path.dirname(os.path.abspath(__file__))  # folder of this script (webmap/)
+SITE = os.path.join(HERE, "site")  # the static web site that is served
 
 
 def lan_addresses():
@@ -34,7 +34,7 @@ def lan_addresses():
     ips = set()
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("10.255.255.255", 1))
+        s.connect(("10.255.255.255", 1))  # no data is sent: connecting a UDP socket only picks the network interface
         ips.add(s.getsockname()[0])
         s.close()
     except OSError:
@@ -47,9 +47,11 @@ def lan_addresses():
     return sorted(ip for ip in ips if not ip.startswith("127."))
 
 
+# Serves the site, plus the data release under /download/ (with zips made on request).
 class Handler(http.server.SimpleHTTPRequestHandler):
     data_dir = None
 
+    # content types for the file kinds the atlas uses
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         ".js": "text/javascript",
@@ -63,6 +65,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".csv": "text/csv; charset=utf-8",
     }
 
+    # Map data and libraries may be cached for an hour; pages are always re-checked.
     def end_headers(self):
         path = urllib.parse.urlparse(self.path).path
         if path.startswith("/data/") or path.startswith("/vendor/"):
@@ -72,6 +75,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
+    # Map /download/... to the data release folder and refuse paths that climb out of it ("..").
     def translate_path(self, path):
         clean = urllib.parse.unquote(urllib.parse.urlparse(path).path)
         if clean.startswith("/download/") and self.data_dir:
@@ -89,6 +93,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "The data release folder was not found. Start serve.py with --data.",
             )
             return
+        # /download/<folder>.zip: zip that folder on the fly if it is inside the data release
         if clean.startswith("/download/") and clean.endswith(".zip"):
             folder = self.translate_path(self.path[:-4])
             real = os.path.realpath(folder)
@@ -96,6 +101,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_zip(real)
         return super().do_GET()
 
+    # Zip a folder in memory and send it as a download.
     def send_zip(self, folder):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -113,10 +119,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # one short line per request in the terminal
     def log_message(self, fmt, *args):
         sys.stderr.write("%s  %s\n" % (self.address_string(), fmt % args))
 
 
+# several requests at once (map tiles load in parallel)
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -140,6 +148,7 @@ def main():
     )
     a = ap.parse_args()
 
+    # Find the data release: --data if given, else the usual places next to the repository.
     candidates = (
         [a.data]
         if a.data
@@ -156,9 +165,10 @@ def main():
         os.path.abspath(candidates[0]),
     )
     Handler.data_dir = data if os.path.isdir(data) else None
-    host = "127.0.0.1" if a.local_only else "0.0.0.0"
+    host = "127.0.0.1" if a.local_only else "0.0.0.0"  # 0.0.0.0 = reachable from other computers on the network
     handler = functools.partial(Handler, directory=SITE)
     port = a.port
+    # if the port is taken, try the next one (up to 20)
     for attempt in range(20):
         try:
             httpd = Server((host, port), handler)

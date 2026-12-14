@@ -2,15 +2,24 @@
 # SPDX-License-Identifier: MIT
 """Round 3: validation of the broad layer ('high-density deprived/unplanned fabric', DUF) against the yes/no DUF
 attribute added by both interpreters to the 1,830 cells of rounds 1 and 2. Same design-based estimators as before
-(Stehman 2014 for strata != map classes); rounds combined by inverse variance."""
+(Stehman 2014 for strata != map classes); rounds combined by inverse variance.
+
+Stage: 14 (accuracy, area and change of deprived/unplanned fabric). Accra.
+Inputs:  {LABELS_DIR}/validation_broad/broad_labels_KO.csv and _YB.csv (yes/no DUF answers),
+         rounds 1 and 2 (validate_visual.py, validate_round2.py), broad_fabric_<year>.tif, context.tif.
+Outputs: {WORK_ROOT}/broad_accuracy.csv, broad_area.csv, broad_change.csv, broad_rings.csv, broad_validation.json.
+Each estimate is made in round 1 and round 2 with that round's design, then combined by inverse variance.
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, io, contextlib, json, numpy as np, pandas as pd, rasterio
 
+# Importing the validation scripts runs them; their printed output is hidden here.
 with contextlib.redirect_stdout(io.StringIO()):
     import validate_visual as V1, validate_round2 as V2
 U = f"{LABELS_DIR}/validation_broad/"
 EP = [2017, 2020, 2023, 2026]
+# Round-3 answer sheets, read as text so 'N' is not turned into a missing value.
 L = {
     i: pd.read_csv(
         U + f"broad_labels_{i}.csv", keep_default_na=False, dtype=str
@@ -19,13 +28,14 @@ L = {
 }
 with rasterio.open(f"{WORK_ROOT}/context.tif") as r:
     nm = list(r.descriptions)
-    Dk = r.read(nm.index("dist_cbd_km") + 1)
+    Dk = r.read(nm.index("dist_cbd_km") + 1)  # distance to the city centre, km
 BR = {}
 for e in EP:
     with rasterio.open(f"{OUT_DIR}/maps/broad_fabric_{e}.tif") as r:
-        BR[e] = r.read(4)
+        BR[e] = r.read(4)  # band 4 = DUF map class (2 = deprived/unplanned fabric)
 
 
+# One validation round with its stratified design: cell ids and positions, strata and stratum weights.
 class D:
     def __init__(s, V, nh_keys):
         s.V = V
@@ -37,10 +47,12 @@ class D:
         s.H = len(nh_keys)
 
     def duf(s, i, e):
+        # Interpreter i's DUF answer for epoch e: 1 yes, 0 no, missing otherwise.
         v = L[i].loc[s.ids, f"duf_{e}"].values
         return np.where(v == "Y", 1.0, np.where(v == "N", 0.0, np.nan))
 
     def est(s, y, m):
+        # Stratified mean of y over cells m and its variance.
         t = v = 0
         for h in range(s.H):
             k = (s.st == h) & m
@@ -49,6 +61,7 @@ class D:
         return t, v
 
     def ratio(s, y, x, m):
+        # Ratio estimate (UA or PA) and its variance.
         Y, _ = s.est(y, m)
         X, _ = s.est(x, m)
         R = Y / X
@@ -60,8 +73,8 @@ class D:
         return R, v / X**2
 
 
-D1 = D(V1, range(3))
-D2 = D(V2, range(len(V2.SN)))
+D1 = D(V1, range(3))  # round 1: 3 strata
+D2 = D(V2, range(len(V2.SN)))  # round 2: 6 strata
 
 
 def comb(a, b):  # (est, var) pairs
@@ -70,11 +83,13 @@ def comb(a, b):  # (est, var) pairs
 
 
 def ref(d, rv, e):
+    # DUF reference: interpreter KO, YB, or cells where both agree (consensus).
     a, b = d.duf("KO", e), d.duf("YB", e)
     return {"KO": a, "YB": b, "consensus": np.where(a == b, a, np.nan)}[rv]
 
 
 def mapv(d, e, which):
+    # 1 where a given map calls the cell DUF, at the sample cells of round d.
     if which == "Broad ensemble (map)":
         return (BR[e][d.r, d.c] == 2).astype(float)
     if which == "Broad XGBoost":
@@ -110,6 +125,7 @@ for e in EP:
             F1_yes=2 * ((x == 1) & (y == 1)).sum() / ((x == 1).sum() + (y == 1).sum()),
         )
 # accuracy
+# Accuracy of each map against each reference, per round and combined.
 for e in EP:
     for rv in ["consensus", "KO", "YB"]:
         for mn in [
@@ -151,6 +167,7 @@ for e in EP:
 
 # areas (DUF, DUF-not-strict) and change
 def area(fn):
+    # Area (km2) and variance in each round for the indicator returned by fn.
     r = []
     for d in (D1, D2):
         y, m = fn(d)
@@ -210,6 +227,7 @@ for rv in ["consensus", "KO", "YB"]:
                 per_yr_ci=1.96 * np.sqrt(c[1]) / (e1 - e0),
             )
         )
+    # Same estimates per distance ring around the centre.
     bins = [0, 5, 10, 20, 30, 200]
     LAB = ["0-5", "5-10", "10-20", "20-30", ">30"]
     for k, lb in enumerate(LAB):
@@ -239,7 +257,7 @@ for rv in ["consensus", "KO", "YB"]:
         row["change"] = c[0]
         row["change_ci"] = 1.96 * np.sqrt(c[1])
         out["rings"].append(row)
-mapA = {e: float((BR[e] == 2).sum() / 100) for e in EP}
+mapA = {e: float((BR[e] == 2).sum() / 100) for e in EP}  # DUF area read straight from the maps, for comparison with the sample estimates
 pd.set_option("display.width", 250)
 print("interrater")
 print(pd.DataFrame(out["interrater"]).T.round(3).to_string())

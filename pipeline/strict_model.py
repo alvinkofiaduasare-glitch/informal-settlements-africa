@@ -6,7 +6,14 @@ broad-layer probabilities of XGBoost and U-Net (and optionally Open Buildings 2.
 Rows = (cell, epoch, interpreter), weight = stratum expansion factor / 2, code 9 dropped.
 Evaluation: 5-fold spatial-block CV (same 3.2 km blocks/folds as everything else), threshold chosen by inner CV,
 scored with the Stehman stratified estimator per epoch against consensus and each interpreter.
-Final maps: model refit on all rows, applied to every cell; class = informal if p>=t, else broad non-built/formal."""
+Final maps: model refit on all rows, applied to every cell; class = informal if p>=t, else broad non-built/formal.
+
+Stage: 12 (core informal settlement layer, model selection). Accra.
+Inputs:  round-1 visual labels (through validate_visual.py), features from dataset.load(), broad-layer
+         probabilities of XGBoost and the GPU U-Net, optionally Open Buildings temporal morphology (OBT).
+Outputs: {WORK_ROOT}/strict_cv.csv (cross-validated accuracy of LR, XGB, LR+OBT, XGB+OBT per epoch)
+         and strict_cv.json (thresholds chosen in each fold). strict_maps.py then makes the maps.
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, json, numpy as np, pandas as pd, rasterio, xgboost as xgb
@@ -19,6 +26,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.impute import SimpleImputer
 
 EP = [2017, 2020, 2023, 2026]
+# GPU U-Net probability files per epoch (2026 = harmonised stack).
 UF = {
     2017: "unetgpu/pred_unetgpu_2017",
     2020: "unetgpu/pred_unetgpu_2020",
@@ -28,6 +36,8 @@ UF = {
 
 
 def grid_features(e, morph):
+    # Feature table of every cell for epoch e: S2, S1, context, the broad-layer probabilities
+    # (P_xgb_*, P_unet_*) and, if morph, the building-morphology layers (not available for 2026).
     df = load(e, ("s2", "s1", "ctx"), s1_epoch=e)
     with rasterio.open(f"{WORK_ROOT}/pred_s2-s1_pooled_XGB_{e}.tif") as r:
         X = r.read([1, 2, 3]).reshape(3, -1)
@@ -46,13 +56,15 @@ def grid_features(e, morph):
     return df
 
 
-cell = V.key.grid_row.values * W100 + V.key.grid_col.values
-fold = V.fold
+cell = V.key.grid_row.values * W100 + V.key.grid_col.values  # grid index of each sample cell
+fold = V.fold  # spatial-block fold of each sample cell
 st = V.st
-w_cell = np.array([V.Nh[h] / V.nh[h] for h in st])
+w_cell = np.array([V.Nh[h] / V.nh[h] for h in st])  # design weight of each sample cell
 
 
 def build(morph):
+    # Training table: one row per (cell, epoch, interpreter) with a usable label; y = 1 if informal.
+    # Each interpreter's row gets half the cell's design weight, so a cell counts once in total.
     G = {e: grid_features(e, morph) for e in EP}
     feats = [c for c in G[2023].columns if c not in ("row", "col", "block", "y")]
     rows = []
@@ -68,6 +80,8 @@ def build(morph):
 
 
 def make(kind):
+    # The two candidate learners: a small XGBoost (shallow trees, strong regularisation for ~4,000 rows)
+    # or a regularised logistic regression with median imputation.
     if kind == "XGB":
         return xgb.XGBClassifier(
             n_estimators=300,
@@ -87,6 +101,7 @@ def make(kind):
 
 
 def fit(kind, X, y, w):
+    # Fit with the design weights.
     m = make(kind)
     if kind == "XGB":
         m.fit(X, y, sample_weight=w)
@@ -96,6 +111,7 @@ def fit(kind, X, y, w):
 
 
 def wf1(p, y, w, t):
+    # Design-weighted F1 of the informal class at threshold t.
     pr = p >= t
     tp = (w * (pr & (y == 1))).sum()
     fp = (w * (pr & (y == 0))).sum()
@@ -103,10 +119,12 @@ def wf1(p, y, w, t):
     return 2 * tp / (2 * tp + fp + fn) if tp > 0 else 0
 
 
-TS = np.round(np.arange(0.05, 0.95, 0.025), 3)
+TS = np.round(np.arange(0.05, 0.95, 0.025), 3)  # candidate thresholds 0.05 to 0.925
 
 
 def cv(kind, D, feats):
+    # Nested spatial cross-validation: for each outer fold, the threshold is chosen by an inner CV on
+    # the training folds only, then the model refit on all training folds predicts the held-out fold.
     f = fold[D.j.values]
     X = D[feats].values
     y = D.y.values
@@ -141,6 +159,7 @@ if __name__ == "__main__":
             D["t"] = np.repeat(np.nan, len(D))
             f = fold[D.j.values]
             tt = np.array(ts)[f]
+            # Turn the out-of-fold probabilities into a map class at the sample cells and score it.
             # cell-level OOF prob per epoch = mean over the interpreter rows (identical features -> identical p)
             for e in EP:
                 pe = np.full(len(cell), np.nan)
@@ -151,8 +170,8 @@ if __name__ == "__main__":
                 with rasterio.open(f"{WORK_ROOT}/pred_s2-s1_pooled_XGB_{e}.tif") as r:
                     Xb = r.read([1, 2, 3])[:, V.r_, V.c_]
                 Ub = np.load(f"{WORK_ROOT}/{UF[e]}.npy")[:, V.r_, V.c_]
-                Pb = (Xb + Ub) / 2
-                base = np.where(Pb[0] >= Pb[1], 0, 1)
+                Pb = (Xb + Ub) / 2  # broad-layer ensemble probabilities
+                base = np.where(Pb[0] >= Pb[1], 0, 1)  # non-informal cells keep the more likely of non-built / formal
                 mp = np.where(
                     np.isfinite(pe),
                     np.where(pe >= te, 2, base),

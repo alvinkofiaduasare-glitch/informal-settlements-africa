@@ -1,11 +1,19 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Keyword-based coding of the project literature corpus (first pass; verified manually for key papers)."""
+"""Keyword-based coding of the project literature corpus (first pass; verified manually for key papers).
+
+Stage: 0 (literature review support; not part of the mapping pipeline).
+Usage:   python pipeline/lit_code.py <folder of paper .txt files> <output.csv>
+Counts how often each paper mentions data sources, methods and accuracy measures, so the corpus can be
+summarised (which sensors, which classifiers, whether spatial CV or Olofsson area estimation was used).
+Output:  one row per paper with a count per keyword, reported overall accuracies and the first year mentioned.
+"""
 
 import re, os, sys, json, collections, pandas as pd
 
 D = sys.argv[1]
 out = sys.argv[2]
+# keyword groups: name -> regular expression searched in the lower-cased text
 pats = {
     "landsat": r"\blandsat",
     "sentinel2": r"sentinel[- ]?2|\bmsi\b",
@@ -38,11 +46,13 @@ pats = {
     "census": r"\bcensus\b",
     "texture": r"\bglcm\b|texture|lacunarity|\bhog\b",
 }
+# Read every paper and count the keywords.
 rows = []
 for f in sorted(os.listdir(D)):
     t = open(os.path.join(D, f), errors="ignore").read()
     tl = t.lower()
     # cut references section
+    # Drop the reference list so cited titles are not counted (only if it starts in the second half).
     i = max(
         tl.rfind("\nreferences"), tl.rfind("\nreference\n"), tl.rfind("\nbibliography")
     )
@@ -50,12 +60,14 @@ for f in sorted(os.listdir(D)):
     r = {"file": f[:-4], "words": len(t.split())}
     for k, p in pats.items():
         r[k] = len(re.findall(p, body))
+    # overall accuracy values quoted as 'overall accuracy ... NN%' (50-100)
     oa = [
         float(x)
         for x in re.findall(r"overall accuracy[^0-9]{0,40}?(\d{2}(?:\.\d+)?)\s?%", body)
         if 50 < float(x) <= 100
     ]
     r["oa_reported"] = ";".join(sorted(set(f"{x:g}" for x in oa))[:6])
+    # years mentioned, to find the earliest imagery year
     yrs = [int(y) for y in re.findall(r"\b(19[789]\d|20[0-2]\d)\b", body)]
     r["first_year"] = min(yrs) if yrs else None
     rows.append(r)
@@ -63,4 +75,5 @@ df = pd.DataFrame(rows)
 df.to_csv(out, index=False)
 flags = [c for c in pats]
 print("n papers", len(df))
+# number of papers that mention each keyword at least twice
 print((df[flags] >= 2).sum().sort_values(ascending=False).to_string())

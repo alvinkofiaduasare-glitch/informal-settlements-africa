@@ -9,13 +9,16 @@
   "use strict";
 
   // ------------------------------------------------------------------ constants
-  const C = { duf: "#D9962B", core: "#B22D1E", built: "#3F6FA8", ink: "#18232e", ink3: "#7a8692", grid: "#edf0f3", accent: "#0f7f74" };
+  const C = { duf: "#D9962B", core: "#B22D1E", built: "#3F6FA8", ink: "#18232e", ink3: "#7a8692", grid: "#edf0f3", accent: "#0f7f74" };  // colours of the three map classes and the interface
+  // 5-step colour ramps for the district choropleth (div = diverging, for change)
   const RAMPS = {
     amber: ["#fbeccb", "#f3c97c", "#d9962b", "#a8691a", "#6b3f0c"],
     red: ["#f9dcd6", "#ec9e8f", "#cf5a45", "#a3301f", "#661a10"],
     blue: ["#dde7f3", "#a9c1e0", "#6f96c8", "#3F6FA8", "#1f3d66"],
     div: ["#2c6e9e", "#9cc3df", "#ececec", "#f0b86a", "#b46a12"],
   };
+  // District measures the user can choose. get(p, y) reads them from the district properties
+  // (b = built, d = DUF, c = core km2 per year, from prepare_districts.py). The share is hidden under 0.3 km2 built.
   const MEASURES = {
     share: { label: "Share of built-up that is deprived", short: "Deprived share", unit: "%", ramp: "amber", dp: 0,
       get: (p, y) => (p[`b${y}`] >= 0.3 ? (100 * p[`d${y}`]) / p[`b${y}`] : null) },
@@ -25,9 +28,10 @@
       get: (p, y) => p[`d${y}`] - p.d2017 },
     built: { label: "Built-up area", short: "Built-up", unit: "km²", ramp: "blue", dp: 1, get: (p, y) => p[`b${y}`] },
   };
-  const ROLE = { development: ["Development site", "b-dev"], test: ["Checked", "b-test"], unlabelled: ["Not checked", "b-none"] };
-  const CAT = { nonbuilt: ["Non-built", "#ffffff"], formal: ["Other built-up", C.built], duf: ["Deprived/unplanned", C.duf], core: ["Core informal", C.core], noimg: ["No clear image", "#c9ced4"], disagree: ["Interpreters disagree", "#8a8a8a"] };
+  const ROLE = { development: ["Development site", "b-dev"], test: ["Checked", "b-test"], unlabelled: ["Not checked", "b-none"] };  // badge text and CSS class per city role
+  const CAT = { nonbuilt: ["Non-built", "#ffffff"], formal: ["Other built-up", C.built], duf: ["Deprived/unplanned", C.duf], core: ["Core informal", C.core], noimg: ["No clear image", "#c9ced4"], disagree: ["Interpreters disagree", "#8a8a8a"] };  // label categories of the sample cells: name and colour
 
+  // small helpers: select one / all elements, number formatting, signed numbers, HTML escaping
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const fmt = (v, d = 1) => (v == null || !isFinite(v) ? "n/a" : Number(v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -35,12 +39,15 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // ------------------------------------------------------------------ state
+  // S = everything the user has chosen (city, year, measure, district, layers, basemap); saved in the URL
   const S = { city: null, year: 2026, measure: "share", district: null, detail: false, rl: { cls: true, core: true, prob: false }, rop: 0.85, cells: false, bm: "imagery", showAll: false, q: "" };
   let META, YEARS = [2017, 2020, 2023, 2026], CITY = null, STATS = null, DIST = null;
   const cache = {};
+  // fetch JSON once and keep it in memory
   const get = (url) => (cache[url] = cache[url] || fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }));
 
   // ------------------------------------------------------------------ map
+  // Leaflet map, with panes that fix the drawing order of outline, 100 m detail, districts and markers
   const map = L.map("map", { zoomControl: false, minZoom: 3, maxZoom: 17, zoomSnap: 0.25 });
   L.control.zoom({ position: "bottomright" }).addTo(map);
   L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
@@ -51,12 +58,14 @@
   map.createPane("top").style.zIndex = 450;
 
   const OSM = "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors";
+  // basemaps that need no API key: Esri World Imagery, OpenStreetMap, or none
   const BASE = {
     imagery: () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }),
     streets: () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: OSM }),
     none: () => null,
   };
   let base = null, outline = null, tilesOk = false, tileErrs = 0;
+  // Switch the basemap; if its tiles fail to load, the Africa country outline is shown instead.
   function setBase(k) {
     S.bm = k;
     if (base) map.removeLayer(base);
@@ -71,6 +80,7 @@
     syncOutline();
     saveHash();
   }
+  // country outline only when there is no basemap (chosen or failed)
   function syncOutline(offline) {
     if (!outline) return;
     (S.bm === "none" || offline) ? outline.addTo(map) : map.removeLayer(outline);
@@ -82,6 +92,7 @@
 
   // ------------------------------------------------------------------ colour scale
   let breaks = [];
+  // Class breaks for the colour scale: quintiles of all districts and years, or symmetric breaks for change.
   function computeBreaks() {
     const m = MEASURES[S.measure];
     const vals = [];
@@ -97,17 +108,20 @@
       for (let i = 1; i < breaks.length; i++) if (breaks[i] <= breaks[i - 1]) breaks[i] = breaks[i - 1] + (m.unit === "%" ? 1 : 0.1);
     }
   }
+  // round breaks to readable numbers
   function niceRound(v) {
     if (Math.abs(v) >= 20) return Math.round(v);
     if (Math.abs(v) >= 2) return Math.round(v * 2) / 2;
     return Math.round(v * 10) / 10;
   }
+  // colour of a value (grey when there is no value)
   function colourFor(v) {
     if (v == null || !isFinite(v)) return "#e6e9ec";
     const r = RAMPS[MEASURES[S.measure].ramp];
     let i = 0; while (i < breaks.length && v >= breaks[i]) i++;
     return r[i];
   }
+  // draw the colour legend for the current measure
   function drawScale() {
     const m = MEASURES[S.measure];
     $("#lc-current").textContent = m.short;
@@ -121,11 +135,13 @@
   // ------------------------------------------------------------------ districts layer
   let distLayer = null, selLayer = null, hoverLayer = null;
   const tip = $("#hover-tip");
+  // Style of one district: filled by the measure, or outline only when the 100 m detail is shown.
   function styleFor(f) {
     const sel = S.district === f.properties.id;
     if (S.detail) return { pane: "districts", color: sel ? "#ffffff" : "#ffffff", weight: sel ? 3 : 1, fillOpacity: 0, opacity: sel ? 1 : 0.7, dashArray: sel ? null : "3 3" };
     return { pane: "districts", color: sel ? C.ink : "#ffffff", weight: sel ? 3 : 1.2, fillColor: colourFor(MEASURES[S.measure].get(f.properties, S.year)), fillOpacity: 0.78, opacity: 1 };
   }
+  // Draw the districts with hover (tooltip, highlight in the list) and click (open the district profile).
   function drawDistricts() {
     if (distLayer) map.removeLayer(distLayer);
     distLayer = L.geoJSON(DIST, {
@@ -139,6 +155,7 @@
     }).addTo(map);
   }
   function restyle() { if (distLayer) distLayer.setStyle(styleFor); }
+  // hover tooltip with the district name and value
   function showTip(f, e) {
     const m = MEASURES[S.measure];
     const v = m.get(f.properties, S.year);
@@ -153,6 +170,7 @@
   // ------------------------------------------------------------------ 100 m detail and sample cells
   const detail = { cls: null, core: null, prob: null };
   const RFILE = { cls: "classes", core: "core", prob: "prob" };
+  // Show the 100 m overlay images (classes, core, probability) for the chosen year.
   function syncDetail() {
     ["cls", "core", "prob"].forEach((k) => { if (detail[k]) { map.removeLayer(detail[k]); detail[k] = null; } });
     $("#dist-opts").hidden = S.detail; $("#pix-opts").hidden = !S.detail;
@@ -163,6 +181,7 @@
       });
     }
   }
+  // switch between district view and 100 m detail view
   function setView(pixels) {
     S.detail = pixels; tip.hidden = true;
     syncDetail();
@@ -171,6 +190,7 @@
   }
   // pixel query from the encoded grids (R: class + 3 x core flag, G: p(deprived), B: p(core))
   const qcache = {};
+  // Load the query_<year>.png images into canvases once, so clicked cells can be read without a server.
   function loadQuery(city) {
     return (qcache[city] = qcache[city] || Promise.all(YEARS.map((y) => new Promise((res) => {
       const im = new Image();
@@ -179,6 +199,7 @@
       im.src = `data/${city}/query_${y}.png`;
     }))));
   }
+  // Value of the 100 m cell under a map position: class, P(DUF) and P(core), stored as 0-250 in G and B.
   function pixelAt(ll, q) {
     if (!q) return null;
     const nw = L.CRS.EPSG3857.project(L.latLng(CITY.bounds[1][0], CITY.bounds[0][1]));
@@ -190,6 +211,7 @@
     if (r === 255) return null;
     return { k: r >= 3 ? "core" : ["nonbuilt", "formal", "duf"][r % 3], pd: q.d[i + 1] / 250, pc: q.d[i + 2] / 250 };
   }
+  // Click in detail view: popup with the class and probabilities of that cell in every year.
   map.on("click", async (e) => {
     if (!S.detail || !CITY) return;
     const qs = await loadQuery(CITY.id);
@@ -201,6 +223,7 @@
     }).join("");
     L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(`<div class="pop"><b>100 m cell</b>${dname ? ` in ${esc(dname)}` : ""}<table><tr style="color:#7a8692"><td>Year</td><td>Map class</td><td>p(deprived)</td></tr>${rows}</table></div>`).openOn(map);
   });
+  // point-in-polygon test (ray casting) for district names in the popup
   function inside(ll, g) {
     const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
     const x = ll.lng, y = ll.lat;
@@ -211,6 +234,7 @@
     });
   }
   let cellLayer = null;
+  // Interpreter label -> category: code 9 no image, 3 core, 2 with DUF "Y" deprived, other 2 built, 1 non-built.
   function labelCat(c, d) {
     if (c == null) return null;
     if (c === 9) return "noimg";
@@ -218,11 +242,13 @@
     if (c === 2) return d === "Y" ? "duf" : "formal";
     return "nonbuilt";
   }
+  // category shown for a cell: the shared label, or "disagree"
   function cellCat(p, y) {
     const a = labelCat(p[`KO_c${y}`], p[`KO_d${y}`]), b = labelCat(p[`YB_c${y}`], p[`YB_d${y}`]);
     if (!a || !b) return a || b;
     return a === b ? a : "disagree";
   }
+  // Show the labelled sample cells as dots, with both interpreters' labels in the popup.
   async function syncCells() {
     if (cellLayer) { map.removeLayer(cellLayer); cellLayer = null; }
     if (!S.cells || !CITY || !CITY.n_cells) return;
@@ -243,6 +269,7 @@
 
   // ------------------------------------------------------------------ side panel
   let chart = null;
+  // Reliability note for the city: F1 of the DUF map against the labels, shown as 1 to 4 dots.
   function reliability() {
     const a = STATS.accuracy;
     let f1 = null;
@@ -253,19 +280,23 @@
     const word = ["", "weak", "fair", "good", "very good"][n];
     return `<div class="reliab"><div><b>Deprived fabric map: ${word}</b> (F1 ${fmt(f1, 2)} against interpreter labels).<br><span class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span><br>Core informal map: ${CITY.id === "accra" ? "fair (F1 about 0.6)" : "indicative only, it overmaps outside Accra"}.</div></div>`;
   }
+  // city map areas in km2 for one year
   function cityTotals(y) {
     const A = STATS.map_area_km2[y];
     return { b: A.built, d: A.duf, c: A.core };
   }
+  // the three headline numbers with change since 2017
   function bigNumbers(t, t0) {
     const cell = (k, col, v, v0) => `<div><div class="k"><i style="background:${col}"></i>${k}</div><div class="v">${fmt(v, v >= 100 ? 0 : 1)}<small>km²</small></div><div class="d">${S.year === 2017 ? "&nbsp;" : `${sgn(v - v0, v >= 100 ? 0 : 1)} since 2017`}</div></div>`;
     return `<div class="big">${cell("Built-up", C.built, t.b, t0.b)}${cell("Deprived", C.duf, t.d, t0.d)}${cell("Core", C.core, t.c, t0.c)}</div>`;
   }
+  // districts sorted by the current measure, for the ranked list
   function ranked() {
     const m = MEASURES[S.measure];
     return DIST.features.map((f) => ({ id: f.properties.id, name: f.properties.name, v: m.get(f.properties, S.year) }))
       .filter((r) => r.v != null).sort((a, b) => b.v - a.v);
   }
+  // Side panel for the whole city: totals, reliability, sample estimates and the ranked district list.
   function renderCity() {
     const t = cityTotals(S.year), t0 = cityTotals(2017);
     const share = t.b ? (100 * t.d) / t.b : 0;
@@ -296,6 +327,7 @@
     wireSide();
   }
   function singular(s) { const w = s.toLowerCase(); return w.endsWith("ies") ? w.slice(0, -3) + "y" : w.endsWith("s") ? w.slice(0, -1) : w; }
+  // sample-based area estimates with 95% intervals (more reliable than map areas)
   function sampleBlock() {
     const s = STATS.sample_area_km2;
     if (!s) return "";
@@ -311,6 +343,7 @@
       <tr><th>km²</th><th>2017</th><th>2026</th><th>Change</th></tr>${r("duf", "Deprived")}${r("core", "Core")}</table>
       <p class="note">The most reliable figures for reporting. ± is the 95% interval.</p></div>`;
   }
+  // Side panel for one district: its numbers and a chart over the four years.
   function renderDistrict(f) {
     const p = f.properties;
     const t = { b: p[`b${S.year}`], d: p[`d${S.year}`], c: p[`c${S.year}`] }, t0 = { b: p.b2017, d: p.d2017, c: p.c2017 };
@@ -341,6 +374,7 @@
     wireSide();
   }
   function shortName(n) { return n.replace(/ (Metropolitan|Municipal) District$/, "").replace(/ District$/, "").replace(/ Municipal$/, "").replace(/ MC$/, ""); }
+  // line chart of built, DUF and core area per year for a district
   function drawChart(d, c) {
     if (chart) chart.destroy();
     const el = $("#chart");
@@ -361,6 +395,7 @@
       },
     });
   }
+  // connect buttons, list rows and search box in the side panel
   function wireSide() {
     $$("[data-go]").forEach((b) => b.addEventListener("click", () => (b.dataset.go === "home" ? goHome() : selectDistrict(null, true))));
     $$("#rank li").forEach((li) => {
@@ -374,11 +409,13 @@
     const s = $("#search");
     if (s) s.addEventListener("input", () => { S.q = s.value; const pos = s.selectionStart; renderSide(); const n = $("#search"); n.focus(); n.setSelectionRange(pos, pos); });
   }
+  // highlight a district on the map while its list row is hovered
   function flash(id, on) {
     if (!distLayer) return;
     distLayer.eachLayer((l) => { if (l.feature.properties.id === id) { on ? (l.setStyle({ weight: 3, color: C.ink }), l.bringToFront()) : l.setStyle(styleFor(l.feature)); } });
   }
   function highlightRow(id, on) { const li = $(`#rank li[data-id="${id}"]`); if (li) li.classList.toggle("hl", on); }
+  // redraw the side panel for the city or the selected district
   function renderSide() {
     if (!CITY) return;
     const f = S.district && DIST.features.find((x) => x.properties.id === S.district);
@@ -386,6 +423,7 @@
   }
 
   // ------------------------------------------------------------------ navigation
+  // Open a city: load its districts and statistics, fit the map and draw everything.
   async function openCity(id, opts = {}) {
     stopPlay();
     CITY = META.cities.find((c) => c.id === id);
@@ -407,10 +445,12 @@
     YEARS.forEach((y) => { new Image().src = `data/${id}/classes_${y}.png`; new Image().src = `data/${id}/core_${y}.png`; });
     loadQuery(id);
   }
+  // map padding so features are not hidden under the side panels (smaller on phones)
   function padding() {
     const w = window.innerWidth;
     return w < 820 ? [20, 20] : { paddingTopLeft: [300, 30], paddingBottomRight: [410, 30] };
   }
+  // select a district (or none) and zoom to it
   function selectDistrict(id, fly) {
     S.district = id;
     restyle();
@@ -424,6 +464,7 @@
   function fitOpts() { const p = padding(); return Array.isArray(p) ? { padding: p } : p; }
 
   let homeLayer = null;
+  // back to the home page with all cities
   function goHome() {
     stopPlay();
     S.city = null; S.district = null; CITY = null;
@@ -438,6 +479,7 @@
     map._loaded ? map.flyToBounds(bb, { ...o, duration: 0.8 }) : map.fitBounds(bb, o);
     saveHash();
   }
+  // home page: one button per city, grouped by role
   async function buildHome() {
     const groups = [["development", "Development site"], ["test", "Checked against labels"], ["unlabelled", "Mapped, not yet checked"]];
     const stats = await Promise.all(META.cities.map((c) => get(`data/${c.id}/stats.json`)));
@@ -459,6 +501,7 @@
   }
 
   // ------------------------------------------------------------------ year and playback
+  // change the year shown everywhere
   function setYear(y, quiet) {
     S.year = y;
     $$("#years button").forEach((b) => b.setAttribute("aria-checked", +b.dataset.y === y));
@@ -469,6 +512,7 @@
     if (!quiet) saveHash();
   }
   let playT = null;
+  // Play: step through the years automatically
   function startPlay() {
     if (!CITY) return;
     $("#play").classList.add("on"); $(".lbl", $("#play")).textContent = "Pause";
@@ -479,6 +523,7 @@
   function stopPlay() { clearInterval(playT); playT = null; const p = $("#play"); p.classList.remove("on"); $(".lbl", p).textContent = "Play"; }
 
   // ------------------------------------------------------------------ url state
+  // store the current view in the address (#city=..&y=..&m=..) so it can be shared or bookmarked
   function saveHash() {
     const h = new URLSearchParams();
     if (S.city) { h.set("city", S.city); h.set("y", S.year); h.set("m", S.measure); }
@@ -487,6 +532,7 @@
     if (S.bm !== "imagery") h.set("bg", S.bm);
     history.replaceState(null, "", h.toString() ? "#" + h : location.pathname);
   }
+  // read a view back from the address
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     if (YEARS.includes(+h.get("y"))) S.year = +h.get("y");
@@ -498,6 +544,8 @@
   }
 
   // ------------------------------------------------------------------ downloads
+  // Download dialog. Locally (serve.py) the files are served from /download/; online (GitHub Pages)
+  // the links point to the zips attached to the GitHub release data-v1.0.
   async function drawDownloads() {
     const el = $("#dl-list"), c = $("#dl-city").value;
     let D = null;
@@ -525,6 +573,7 @@
       return fs.length ? `<h4>${n}</h4>` + fs.map((f) => `<a href="${D.base}${f.path}" download><span>${esc(f.name)}</span><span>${size(f.bytes)}</span></a>`).join("") : "";
     }).join("") + (D.shared ? `<h4>All cities</h4>` + D.shared.map((f) => `<a href="${D.base}${f.path}" download><span>${esc(f.name)}</span><span>${size(f.bytes)}</span></a>`).join("") : "");
   }
+  // base URL of the GitHub release, worked out from the github.io address
   function releaseBase(D) {
     if (!D.release) return null;
     if (D.release.base) return D.release.base;
@@ -534,6 +583,7 @@
     const repo = location.pathname.split("/").filter(Boolean)[0] || h;
     return `https://github.com/${user}/${repo}/releases/download/${D.release.tag}/`;
   }
+  // download the district table of the current city as CSV
   async function districtCsv() {
     const c = $("#dl-city").value;
     const gj = await get(`data/${c}/districts.geojson`);
@@ -546,9 +596,11 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
+  // short message at the bottom of the screen
   function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2500); }
 
   // ------------------------------------------------------------------ boot
+  // Start-up: load cities.json, build the header, legend and controls, then open the view in the address.
   async function boot() {
     try { META = await get("data/cities.json"); } catch (e) {
       document.body.insertAdjacentHTML("beforeend", `<div class="toast show">Could not load the data. Start the atlas with serve.py and open the address it prints.</div>`);

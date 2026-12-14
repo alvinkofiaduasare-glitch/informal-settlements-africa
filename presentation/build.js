@@ -1,14 +1,19 @@
 // Copyright (c) 2026 Alvin Kofi Adu-Asare
 // SPDX-License-Identifier: MIT
 // Builds the seminar deck with pptxgenjs. Run figure scripts first: chips.py, maps.py.
+// Stage 19. Run from presentation/: node build.js  ->  seminar.pptx (18 slides with speaker notes).
+// Then python animate.py seminar.pptx seminar.pptx adds transitions and click builds.
+// Images are read from presentation/img/. Shapes named anim<N>_... are animated by animate.py.
 const pptxgen = require("pptxgenjs");
 const React = require("react");
 const RDS = require("react-dom/server");
 const sharp = require("sharp");
 const fa = require("react-icons/fa");
+// optional helper that writes THEME colours into the deck; skipped if not found
 let applyTheme = async () => {};
 try { ({ applyTheme } = require(process.env.APPLY_THEME_JS || "./apply_theme.js")); } catch (e) { /* theme colours are optional */ }
 
+// theme name, fonts and colour slots written into the .pptx
 const THEME = {
   name: "Deprived Fabric",
   headFontFace: "Cambria",
@@ -19,6 +24,7 @@ const THEME = {
     accent5: "8A9199", accent6: "6B6F69", hlink: "008C7E", folHlink: "6B6F69",
   },
 };
+// colours used directly on shapes (hex without #)
 const H = { ink: "1F2421", dark: "18201D", paper: "F2F1EC", teal: "008C7E", terra: "C4472B", amber: "D9962B", blue: "3F6FA8", grey: "8A9199", muted: "6B6F69", grid: "E3E2DC", white: "FFFFFF", slate: "9AA7B2", sage: "7FA36B" };
 
 const pres = new pptxgen();
@@ -30,6 +36,7 @@ const C = pres.SchemeColor;
 const path = require("path");
 const IMG = path.join(__dirname, "img") + "/";
 
+// Font Awesome icon -> PNG (base64) for addImage
 async function icon(Comp, color = "FFFFFF", size = 256) {
   const svg = RDS.renderToStaticMarkup(React.createElement(Comp, { color: "#" + color, size: String(size) }));
   const buf = await sharp(Buffer.from(svg)).png().toBuffer();
@@ -37,9 +44,9 @@ async function icon(Comp, color = "FFFFFF", size = 256) {
 }
 
 // ---------- layouts ----------
-const FOOT = "Methods for mapping informal settlements across African cities  |  Progress seminar, December 2026";
+const FOOT = "Methods for mapping informal settlements across African cities  |  Progress seminar, December 2026";  // footer text on every content slide
 pres.defineSlideMaster({
-  title: "TITLE_DARK",
+  title: "TITLE_DARK",  // dark title slide
   background: { color: H.dark },
   objects: [
     { placeholder: { options: { name: "title", type: "title", x: 0.7, y: 2.1, w: 7.4, h: 1.9, fontFace: "Cambria", fontSize: 44, bold: true, color: C.background1, valign: "bottom", align: "left", margin: 0 }, text: "" } },
@@ -47,7 +54,7 @@ pres.defineSlideMaster({
   ],
 });
 pres.defineSlideMaster({
-  title: "SECTION_DARK",
+  title: "SECTION_DARK",  // dark section divider (animate.py gives it a push transition)
   background: { color: H.dark },
   objects: [
     { placeholder: { options: { name: "title", type: "title", x: 0.7, y: 2.9, w: 11.9, h: 1.2, fontFace: "Cambria", fontSize: 40, bold: true, color: C.background1, valign: "middle", align: "left", margin: 0 }, text: "" } },
@@ -55,14 +62,14 @@ pres.defineSlideMaster({
   ],
 });
 pres.defineSlideMaster({
-  title: "DARK_TOP",
+  title: "DARK_TOP",  // dark slide with the title at the top
   background: { color: H.dark },
   objects: [
     { placeholder: { options: { name: "title", type: "title", x: 0.7, y: 0.5, w: 11.9, h: 0.9, fontFace: "Cambria", fontSize: 36, bold: true, color: C.background1, valign: "middle", align: "left", margin: 0 }, text: "" } },
   ],
 });
 pres.defineSlideMaster({
-  title: "CONTENT",
+  title: "CONTENT",  // white content slide with footer and slide number
   background: { color: H.white },
   margin: [0.5, 0.6, 0.6, 0.6],
   objects: [
@@ -73,16 +80,21 @@ pres.defineSlideMaster({
 });
 
 // ---------- helpers ----------
+// add a text box with the default font, colour and no padding
 const TX = (s, text, o) => s.addText(text, Object.assign({ isTextBox: true, fontFace: "Calibri", color: H.ink, margin: 0, valign: "top" }, o));
+// shared chart styling: muted axes, light grid, theme body font
 const chartBase = (title) => ({
   showTitle: false, catAxisLabelColor: H.muted, valAxisLabelColor: H.muted, catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt",
   catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, dataLabelFontFace: "+mn-lt", dataLabelFontSize: 12, dataLabelColor: H.ink,
   valGridLine: { color: H.grid, size: 0.75 }, catGridLine: { style: "none" }, catAxisLineShow: false, valAxisLineShow: false,
   legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.ink,
 });
+// grey italic subtitle under a slide title
 function kicker(s, text, y = 1.18) { TX(s, text, { x: 0.6, y, w: 12.1, h: 0.4, fontSize: 16, color: H.muted, italic: true }); }
+// rounded background card
 function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: fill }, line: { color: fill }, rectRadius: 0.12, objectName: name }); }
 
+// Build the slides in order (each "// N" below is one slide), then save and apply the theme.
 (async () => {
   const ic = {
     ref: await icon(fa.FaUserCheck), val: await icon(fa.FaThLarge), chg: await icon(fa.FaChartLine), tr: await icon(fa.FaGlobeAfrica),

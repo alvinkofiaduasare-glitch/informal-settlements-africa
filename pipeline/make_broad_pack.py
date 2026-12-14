@@ -1,11 +1,21 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
 """Round 3 (attribute-only): add yes/no 'high-density deprived/unplanned fabric' (DUF) to the 1,830 cells already labelled.
-Prefill: interpreter's code 1 -> N, code 3 -> Y (strict is a subset of broad), 9/missing -> '-'. Only code-2 epochs are blank."""
+Prefill: interpreter's code 1 -> N, code 3 -> Y (strict is a subset of broad), 9/missing -> '-'. Only code-2 epochs are blank.
+
+Stage: 14 (validation round 3: the deprived/unplanned fabric attribute). Accra.
+Why:     rounds 1 and 2 labelled core informal settlement. The broad map layer covers more than that, so the
+         interpreters went back to the same cells and answered yes/no "deprived/unplanned fabric" (DUF).
+Inputs:  round-1 and round-2 keys and labels (validate_visual.py, validate_round2.py) and their cell files.
+Outputs: {OUT_DIR}/validation_broad/broad_labels_KO.csv and _YB.csv (each interpreter's own sheet),
+         broad_cells.gpkg and broad_cells.kml (only the cells that still need an answer).
+Only cells an interpreter coded 2 (formal/other built) need a new answer: code 1 is always "N" and code 3 always "Y".
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, io, contextlib, numpy as np, pandas as pd, geopandas as gpd
 
+# Importing the validation scripts runs them; their printed output is hidden here.
 with contextlib.redirect_stdout(io.StringIO()):
     import validate_visual as V1, validate_round2 as V2
 OUT = f"{OUT_DIR}/validation_broad/"
@@ -13,8 +23,9 @@ import os
 
 os.makedirs(OUT, exist_ok=True)
 E = [2017, 2020, 2023, 2026]
-need = set()
+need = set()  # cells that at least one interpreter must open
 stats = {}
+# One sheet per interpreter, prefilled with that interpreter's own earlier codes.
 for i in ["KO", "YB"]:
     rows = []
     for V, rnd in [(V1, 1), (V2, 2)]:
@@ -34,7 +45,7 @@ for i in ["KO", "YB"]:
     D = pd.concat(rows, ignore_index=True)
     for e in E:
         c = D[f"your_code_{e}"]
-        D[f"duf_{e}"] = np.select([c == 1, c == 3, c == 2], ["N", "Y", ""], "-")
+        D[f"duf_{e}"] = np.select([c == 1, c == 3, c == 2], ["N", "Y", ""], "-")  # prefill: code 1 -> N, code 3 -> Y, code 2 -> blank (to answer), 9 -> '-'
         D[f"duf_conf_{e}"] = ""
     D["notes"] = ""
     D["interpreter"] = i
@@ -43,7 +54,7 @@ for i in ["KO", "YB"]:
         + [f"{p}_{e}" for e in E for p in ["your_code", "duf", "duf_conf"]]
         + ["interpreter", "notes"]
     ]
-    todo = (D[[f"duf_{e}" for e in E]] == "").any(axis=1)
+    todo = (D[[f"duf_{e}" for e in E]] == "").any(axis=1)  # rows with at least one blank answer
     need |= set(D.cell_id[todo])
     stats[i] = dict(
         cells_to_open=int(todo.sum()),
@@ -51,6 +62,7 @@ for i in ["KO", "YB"]:
     )
     D.to_csv(OUT + f"broad_labels_{i}.csv", index=False)
 print(stats)
+# Polygons of the cells to open, for Google Earth (KML) and QGIS (GeoPackage).
 G = pd.concat(
     [
         gpd.read_file(f"{OUT_DIR}/{d}/validation_cells.gpkg")

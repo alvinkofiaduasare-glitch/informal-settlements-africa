@@ -3,17 +3,29 @@
 """Build the blind visual-interpretation validation pack from the stratified sample.
 Outputs (OUT): validation_cells.gpkg (layers cells, centres, examples), validation_cells.kml,
 validation_examples.kml, validation_labels.csv (blank, to fill), analyst_only/validation_key.csv
-(map classes and stratum weights; not for interpreters)."""
+(map classes and stratum weights; not for interpreters).
+
+Stage: 10 (independent validation, round 1). Accra.
+Inputs:  {WORK_ROOT}/validation_sample_pred_s2-s1_pooled_XGB.csv (stratified random sample drawn by
+         change_area.py), the pooled XGBoost maps, {WORK_ROOT}/anchors.gpkg (example neighbourhoods).
+Outputs: {OUT_DIR}/validation/: the files given to the two interpreters, plus analyst_only/ (never sent).
+Design:  cells are shuffled and renamed V0001.. so their map class cannot be guessed from the order;
+         110 cells (10 %) are labelled by both interpreters to measure agreement; batches of 100 cells.
+"""
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import numpy as np, pandas as pd, geopandas as gpd, rasterio, os
 from shapely.geometry import box
 from xml.sax.saxutils import escape
 
+# Output folder; analyst_only/ holds the answer key and must never be shared with interpreters.
 OUT = f"{OUT_DIR}/validation/"
 os.makedirs(OUT + "analyst_only", exist_ok=True)
+# Top-left corner of the Accra 100 m grid (EPSG:6933) and the cell size.
 X0, Y1, RES = -56000, 748900, 100
+# The stratified sample: one row per sampled cell with its stratum weight.
 s = pd.read_csv(f"{WORK_ROOT}/validation_sample_pred_s2-s1_pooled_XGB.csv")
+# Sample points -> equal-area metres -> grid row and column -> the 100 m square of each cell.
 pts = gpd.GeoSeries(gpd.points_from_xy(s.lon, s.lat), crs=4326).to_crs(6933)
 col = np.floor((pts.x - X0) / RES).astype(int)
 row = np.floor((Y1 - pts.y) / RES).astype(int)
@@ -24,7 +36,9 @@ cells = gpd.GeoSeries(
     ],
     crs=6933,
 )
+# Class codes used in the maps.
 CL = {0: "non-built", 1: "formal/other built", 2: "informal"}
+# Answer key: what the map said for each cell (used only when scoring).
 key = pd.DataFrame(
     {
         "sample_id": s.id,
@@ -35,6 +49,7 @@ key = pd.DataFrame(
         "silver_ref_2023": s.silver_ref_2023,
     }
 )
+# Add the map class and P(informal) of every epoch to the key.
 for y in [2017, 2020, 2023, 2026]:
     with rasterio.open(f"{WORK_ROOT}/pred_s2-s1_pooled_XGB_{y}.tif") as r:
         cls = r.read(6)
@@ -52,7 +67,8 @@ dbl = np.zeros(len(key), bool)
 dbl[rng.choice(len(key), 110, replace=False)] = True
 key["double_check"] = np.where(dbl, "yes", "no")
 key["batch"] = [f"B{i // 100 + 1:02d}" for i in range(len(key))]
-key.to_csv(OUT + "analyst_only/validation_key.csv", index=False)
+key.to_csv(OUT + "analyst_only/validation_key.csv", index=False)  # Saved in analyst_only/ only.
+# Cell squares and centres in longitude/latitude for Google Earth and QGIS.
 c4326 = cells.to_crs(4326)
 cen = cells.centroid.to_crs(4326)
 base = pd.DataFrame(
@@ -64,6 +80,7 @@ base = pd.DataFrame(
         "lat": cen.y.round(6),
     }
 )
+# Blank label sheet for the interpreters: label, image date and confidence per epoch.
 lab = base.copy()
 for y in [2017, 2020, 2023, 2026]:
     lab[f"label_{y}"] = ""
@@ -72,6 +89,7 @@ for y in [2017, 2020, 2023, 2026]:
 for c in ["flag", "interpreter", "notes"]:
     lab[c] = ""
 lab.to_csv(OUT + "validation_labels.csv", index=False)
+# The same cells as a GeoPackage: squares (cells) and points (centres).
 gpd.GeoDataFrame(lab, geometry=c4326.values, crs=4326).to_file(
     OUT + "validation_cells.gpkg", layer="cells", driver="GPKG"
 )
@@ -79,6 +97,7 @@ gpd.GeoDataFrame(base, geometry=cen.values, crs=4326).to_file(
     OUT + "validation_cells.gpkg", layer="centres", driver="GPKG"
 )
 # examples: anchor neighbourhoods
+# Known informal and formal neighbourhoods as visual examples (codes 3 and 2 of the protocol).
 a = gpd.read_file(f"{WORK_ROOT}/anchors.gpkg").to_crs(4326)
 a["example_class"] = np.where(
     a.cls == 2, "informal (class 3)", "formal/other built (class 2)"
@@ -89,9 +108,11 @@ a[["name", "example_class", "geometry"]].to_file(
 
 
 def ring(geom):
+    # KML coordinate text of a polygon outline (lon,lat,0 ...).
     return " ".join(f"{x:.7f},{y:.7f},0" for x, y in geom.exterior.coords)
 
 
+# ---- Google Earth file of the cells, one folder per batch; double-check cells drawn in magenta.
 head = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n'
 sty = (
     '<Style id="c"><LineStyle><color>ff00ffff</color><width>2</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>'
@@ -110,6 +131,7 @@ for b in sorted(lab.batch.unique()):
     k.append("</Folder>")
 k.append("</Document></kml>\n")
 open(OUT + "validation_cells.kml", "w").write("\n".join(k))
+# ---- Google Earth file of the example neighbourhoods (red informal, blue formal).
 e = [
     head,
     "<name>Accra class examples</name>",
@@ -128,6 +150,7 @@ for _, r in a.iterrows():
     )
 e.append("</Document></kml>\n")
 open(OUT + "validation_examples.kml", "w").write("\n".join(e))
+# Check: map classes in the sample, number of double-check cells and of batches.
 print(
     key.map_class_2023_oof.value_counts(),
     key.double_check.value_counts(),

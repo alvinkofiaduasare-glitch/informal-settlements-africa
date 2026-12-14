@@ -18,13 +18,14 @@ import shutil
 import zipfile
 
 
+# Zip one city folder; paths inside the zip start with the city name.
 def zip_folder(src, dst):
     base = os.path.dirname(src)
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
         for root, dirs, files in os.walk(src):
-            dirs[:] = sorted(d for d in dirs if d != "analyst_only")
+            dirs[:] = sorted(d for d in dirs if d != "analyst_only")  # never pack analyst_only folders (validation keys)
             for f in sorted(files):
-                if f.startswith("."):
+                if f.startswith("."):  # skip hidden files such as .DS_Store
                     continue
                 p = os.path.join(root, f)
                 z.write(p, os.path.relpath(p, base))
@@ -36,6 +37,7 @@ def main():
     ap.add_argument("--out", required=True, help="folder to write the release files to")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    # one zip per sub-folder of the release (cities and tables)
     for name in sorted(os.listdir(a.data)):
         src = os.path.join(a.data, name)
         if not os.path.isdir(src) or name.startswith("."):
@@ -44,6 +46,7 @@ def main():
         print(f"packing {name} ...", flush=True)
         zip_folder(src, dst)
         print(f"  {dst}  {os.path.getsize(dst) / 1e6:.0f} MB")
+    # the data dictionary is attached unzipped
     shutil.copy(os.path.join(a.data, "README.md"), os.path.join(a.out, "README.md"))
     print("done. Attach every file in", a.out, "to a GitHub release tagged data-v1.0.")
 

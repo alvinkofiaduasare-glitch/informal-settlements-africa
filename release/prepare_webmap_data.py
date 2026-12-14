@@ -1,6 +1,15 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Prepare the web map data: Web Mercator overlays, query grids, validation cells and statistics."""
+"""Prepare the web map data: Web Mercator overlays, query grids, validation cells and statistics.
+
+Stage: 18 (web map data; run after build_release.py, then get_districts.py and prepare_districts.py).
+Inputs:  the DUF and core class/probability maps of every city, the validation cells and labels,
+         Accra tables (deliverables_accra/04_tables) and the transfer scores in {MULTI_DIR}.
+Outputs: {WEB_DATA}/cities.json (list of cities, bounds, notes) and per city in {WEB_DATA}/<city>/:
+         classes_<year>.png, classes_zs_<year>.png, core_<year>.png, prob_<year>.png (Web Mercator overlays),
+         query_<year>.png (values read by the map on click), validation_cells.geojson and stats.json.
+Run:     python release/prepare_webmap_data.py
+"""
 
 import sys
 from pathlib import Path
@@ -26,6 +35,7 @@ UP = f"{LABELS_DIR}/multicity"
 OUT = f"{WEB_DATA}"
 EPOCHS = [2017, 2020, 2023, 2026]
 
+# City list shown in the atlas. role: development (Accra), test (labelled) or unlabelled; note is shown on the city card.
 CITIES = {
     "accra": dict(
         name="Accra",
@@ -107,6 +117,7 @@ C_CORE = (178, 45, 30, 255)  # core informal settlement
 RAMP = [(253, 240, 213), (245, 196, 120), (217, 150, 43), (160, 90, 20), (95, 45, 10)]
 
 
+# Map files per city: "duf" is the map shown (pooled 6-city model outside Accra), "duf_zs" the zero-shot map.
 def sources(city):
     if city == "accra":
         base = f"{OUT_DIR}/deliverables_accra/01_rasters"
@@ -142,6 +153,8 @@ def read_pc(path):
     return p, cls, prof
 
 
+# Reproject one band to Web Mercator (EPSG:3857), the projection of web map tiles. Nearest neighbour
+# keeps class values intact.
 def warp(arr, prof, dst_tr, W, H, fill):
     out = np.full((H, W), fill, dtype="float32")
     reproject(
@@ -158,6 +171,7 @@ def warp(arr, prof, dst_tr, W, H, fill):
     return out
 
 
+# Colour a probability with the orange ramp; values under 0.1 are transparent.
 def ramp(p):
     xs = np.linspace(0.1, 1.0, len(RAMP))
     rgb = np.stack([np.interp(p, xs, [c[i] for c in RAMP]) for i in range(3)], -1)
@@ -165,10 +179,12 @@ def ramp(p):
     return np.dstack([rgb, a]).astype("uint8")
 
 
+# Write an RGBA image as a compressed PNG.
 def save_png(rgba, path):
     Image.fromarray(rgba).save(path, optimize=True)
 
 
+# Consensus of two interpreters: the shared label, "disagree", or None if either is missing.
 def consensus(a, b):
     if pd.isna(a) or pd.isna(b):
         return None
@@ -210,6 +226,7 @@ def labels_city(city):
             g[f"{who}_c{e}"] = g[f"{who}_c{e}"].map(
                 lambda v: None if pd.isna(v) else int(v)
             )
+            # DUF answers reduced to one capital letter: Y or N
             g[f"{who}_d{e}"] = g[f"{who}_d{e}"].map(
                 lambda v: None if pd.isna(v) else str(v).strip().upper()[:1]
             )
@@ -220,10 +237,11 @@ def labels_city(city):
             consensus(a, b) for a, b in zip(g[f"KO_d{e}"], g[f"YB_d{e}"])
         ]
     g = g.to_crs(4326)
-    g["geometry"] = g.geometry.simplify(0)
+    g["geometry"] = g.geometry.simplify(0)  # drop duplicate vertices
     return g
 
 
+# Statistics for the city panel: map areas, sample-based area estimates and accuracy (F1).
 def stats_city(city, areas):
     s = {"map_area_km2": areas}
     if city == "accra":
@@ -267,6 +285,7 @@ def stats_city(city, areas):
             "note": "F1 against consensus visual labels (both validation rounds, Stehman weights).",
         }
     elif city in LABELLED:
+        # Transfer cities: F1 per test arm (zero-shot, leave-one-city-out, local, combined, learning curve).
         ad = pd.read_csv(f"{MULTI_DIR}/transfer_scores_adaptation.csv")
         ad = ad[ad.city == city]
         arms = ["ZS", "LOCO", "LOCAL", "LOCO+LOC", "LC_25", "LC_50", "LC_100", "LC_200"]
@@ -282,7 +301,7 @@ def stats_city(city, areas):
             },
             "note": "F1 against consensus labels, mean of epochs and repeats.",
         }
-        ch = pd.read_csv(f"{MULTI_DIR}/sample_area_change_2017_2026.csv")
+        ch = pd.read_csv(f"{MULTI_DIR}/sample_area_change_2017_2026.csv")  # sample estimates of area in 2017 and 2026 and their change
         ch = ch[ch.city == city]
         s["sample_area_km2"] = {
             lay: {
@@ -310,6 +329,7 @@ def main():
         os.makedirs(od, exist_ok=True)
         src = sources(city)
         _, _, prof = read_pc(src["duf"].format(e=2023))
+        # Web Mercator grid that covers the city map window
         dst_tr, W, H = calculate_default_transform(
             prof["crs"], "EPSG:3857", prof["width"], prof["height"], *prof["bounds"]
         )
@@ -321,7 +341,7 @@ def main():
             dst_tr.c + dst_tr.a * W,
             dst_tr.f,
         )
-        bounds = [[b[1], b[0]], [b[3], b[2]]]
+        bounds = [[b[1], b[0]], [b[3], b[2]]]  # [[south, west], [north, east]] as Leaflet expects
         areas = {}
         for e in EPOCHS:
             p_duf, c_duf, pr = read_pc(src["duf"].format(e=e))
@@ -332,11 +352,13 @@ def main():
                 "duf": round(float((c_duf == 2).sum()) / 100, 1),
                 "core": round(float((c_core == 2).sum()) / 100, 1),
             }
+            # DUF class, core class and both probabilities on the Web Mercator grid
             wc = warp(np.where(valid, c_duf, 255), pr, dst_tr, W, H, 255)
             wk = warp(c_core, pr, dst_tr, W, H, 255)
             wp = np.nan_to_num(warp(p_duf, pr, dst_tr, W, H, 0))
             wq = np.nan_to_num(warp(p_core, pr, dst_tr, W, H, 0))
             rgba = np.zeros((H, W, 4), "uint8")
+            # Overlay images: built/DUF classes, core informal, and DUF probability.
             rgba[wc == 1] = C_BUILT
             rgba[wc == 2] = C_DUF
             save_png(rgba, f"{od}/classes_{e}.png")
@@ -354,6 +376,7 @@ def main():
                 ]
             ).astype("uint8")
             save_png(q, f"{od}/query_{e}.png")
+            # Transfer cities also get the zero-shot map, so users can compare it with the pooled model.
             if "duf_zs" in src:
                 p_zs, c_zs, pz = read_pc(src["duf_zs"].format(e=e))
                 areas[str(e)]["duf_zero_shot"] = round(
@@ -373,6 +396,7 @@ def main():
             )
         st = stats_city(city, areas)
         json.dump(st, open(f"{od}/stats.json", "w"), indent=1)
+        # entry for this city in cities.json
         index.append(
             {
                 "id": city,
