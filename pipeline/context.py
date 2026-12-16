@@ -5,7 +5,7 @@
 Stage: 3 (context features), Accra.
 Inputs:  {ROOT}/dem/dem10.tif (Copernicus DEM 30 m resampled to the 10 m grid), {WORK_ROOT}/feat_s2_2023.tif.
 Outputs: {WORK_ROOT}/context.tif, 5 bands: elev, slope, elev_rel5km, dist_cbd_km, dist_coast_km.
-Used by: the "CTX" feature set of the models (core informal settlement model with context).
+Used by: the "CTX" feature set of the models (Accra models with context features).
 """
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)

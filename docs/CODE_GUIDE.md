@@ -19,11 +19,11 @@ the columns or bands of a file mean. Codes used everywhere:
 
 | Code | Meaning |
 |---|---|
-| class 0 / 1 / 2 | non-built / formal or other built-up / informal (core or DUF, depending on the layer) |
+| class 0 / 1 / 2 | non-built / formal or other built-up / informal and deprived settlements (IDS) |
 | 255 | no data (sea, outside the window, no image) |
-| interpreter codes 1 / 2 / 3 / 9 | non-built / formal-other built / informal / no clear image |
-| DUF | high-density deprived/unplanned fabric (the broad layer) |
-| core informal | the strict layer, informal settlement as defined for visual interpretation |
+| interpreter codes 1 / 2 / 3 / 9 | non-built / formal-other built / informal on a narrow visual definition (always IDS) / no clear image |
+| IDS | informal and deprived settlements: at least three of five physical indicators (dense roofs with gaps under 3 m, no car access, no planned layout, small low-rise buildings, under 10% open space) |
+| ids_<year> | interpreter yes/no answer on IDS (older label sheets call this column duf_<year>; `ids_col()` in config.py accepts both) |
 | KO, YB | the two interpreters |
 | ZS, LOCO, LOCAL, LOCO+LOC | zero-shot, leave-one-city-out, local labels only, both combined |
 | epochs | 2017, 2020, 2023, 2026 (2026 = quarterly composites harmonised to annual) |
@@ -112,28 +112,25 @@ All maps use a 100 m grid in the equal-area projection EPSG:6933, so one cell is
 | Script | What it does |
 |---|---|
 | `pipeline/make_validation_pack.py` | Blind interpreter pack for round 1 (1,100 cells). |
-| `pipeline/make_validation_round2.py` | Round 2 pack (730 cells), stratified by the core map and by change. |
-| `pipeline/validate_visual.py` | Accuracy and area against the round-1 labels. |
-| `pipeline/validate_round2.py` | Independent accuracy, area and change from round 2. |
+| `pipeline/validate_visual.py` | Accuracy and area against the round-1 labels (narrow informal class). |
+| `pipeline/validate_round2.py` | Independent accuracy, area and change from round 2 (730 cells). |
 
-## Stage 12. Core informal layer, Accra
+## Stage 12. Archived: second-stage model for the narrow informal class
 
-| Script | What it does |
-|---|---|
-| `pipeline/strict_model.py` | Second-stage model trained on the visual labels (model selection). |
-| `pipeline/strict_maps.py` | First core maps (superseded by `strict_pooled.py`). |
-| `pipeline/strict_pooled.py` | Final core model and maps, using both rounds of labels. |
-| `pipeline/strict_pooled_noctx.py` | Same without context features, for use in other cities. |
-| `pipeline/save_core_model.py` | Saves the final core model. |
+Rounds 1 and 2 showed that the maps cover more than a narrow visual definition of informal settlement.
+A second-stage model for that narrow class did not reach useful accuracy, so the class was dropped and
+informal and deprived settlements (IDS) became the only mapped target. The scripts are kept in
+`archive/core_informal/` (see its README) so that the reported result can be checked; they are not part
+of the pipeline.
 
-## Stages 13 and 14. Growth rings and the DUF layer, Accra
+## Stages 13 and 14. Growth rings and IDS, Accra
 
 | Script | What it does |
 |---|---|
-| `pipeline/ring_growth.py` | Built-up and core area growth by distance from the centre. |
-| `pipeline/make_broad_pack.py` | Round 3 pack: a yes/no DUF question on the cells already labelled. |
-| `pipeline/validate_broad.py` | Accuracy, area and change of the DUF layer. |
-| `pipeline/broad_threshold.py` | Checks whether a different probability cut improves the DUF map. |
+| `pipeline/ring_growth.py` | Built-up area growth by distance from the centre. |
+| `pipeline/make_ids_pack.py` | Round 3 pack: a yes/no IDS question on the cells already labelled. |
+| `pipeline/validate_ids.py` | Accuracy, area and change of the IDS map. |
+| `pipeline/ids_threshold.py` | Checks whether a different probability cut improves the IDS map. |
 
 ## Stages 15 and 16. Transfer to other cities
 
@@ -142,7 +139,7 @@ All maps use a 100 m grid in the equal-area projection EPSG:6933, so one cell is
 | `scripts/run_city.sh` | Runs stages 1 to 3, the zero-shot maps and the interpreter pack for one city. |
 | `scripts/run_all_cities.sh` | Runs `run_city.sh` for the nine test cities. |
 | `pipeline/predict_transfer.py` | Zero-shot XGBoost maps of another city. |
-| `pipeline/predict_core_transfer.py` | Zero-shot two-layer maps of another city: DUF (XGBoost + U-Net ensemble) and core informal. |
+| `pipeline/predict_ids_transfer.py` | Zero-shot IDS maps of another city (XGBoost + U-Net ensemble). |
 | `pipeline/make_city_pack.py` | Blind 500-cell interpreter pack per city. |
 | `pipeline/extract_labelled.py` | Feature rows at the labelled cells of one city. |
 | `pipeline/score_transfer.py` | Accuracy of the zero-shot maps against the local labels. |
@@ -152,7 +149,7 @@ All maps use a 100 m grid in the equal-area projection EPSG:6933, so one cell is
 
 | Script | What it does |
 |---|---|
-| `pipeline/pooled_duf.py` | Pooled six-city DUF model (the recommended model) and its maps for every city. |
+| `pipeline/pooled_ids.py` | Pooled six-city IDS model (the recommended model) and its maps for every city. |
 | `pipeline/figures.py` | Report figures. |
 | `pipeline/make_deliverables.py` | The Accra data package (rasters, vectors, validation, tables, protocols, code). |
 
@@ -164,8 +161,9 @@ All maps use a 100 m grid in the equal-area projection EPSG:6933, so one cell is
 | `release/add_ancillary.py` | Adds Accra building, terrain, anchor, road and district layers. |
 | `release/prepare_webmap_data.py` | Web map overlays, click-query images, sample cells and statistics. |
 | `release/get_districts.py` | Downloads district boundaries (Overture Maps divisions). |
-| `release/prepare_districts.py` | Built-up, DUF and core area per district and year. |
-| `release/make_github_release_assets.py` | Zips each city for the GitHub release `data-v1.0`. |
+| `release/prepare_districts.py` | Built-up and IDS area per district and year. |
+| `release/make_github_release_assets.py` | Zips each city for the GitHub release `data-v2.0`. |
+| `release/make_downloads_index.py` | Lists the release files and zips for the atlas Download dialog (`downloads.json`). |
 | `webmap/serve.py`, `webmap/start_atlas.command` | Runs the atlas on your own computer and local network. |
 | `webmap/site/js/app.js` | The atlas itself (map, districts, side panel, downloads). |
 | `.github/workflows/pages.yml` | Publishes the atlas to GitHub Pages on every push. |

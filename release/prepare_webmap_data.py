@@ -3,10 +3,10 @@
 """Prepare the web map data: Web Mercator overlays, query grids, validation cells and statistics.
 
 Stage: 18 (web map data; run after build_release.py, then get_districts.py and prepare_districts.py).
-Inputs:  the DUF and core class/probability maps of every city, the validation cells and labels,
+Inputs:  the IDS class/probability maps of every city, the validation cells and labels,
          Accra tables (deliverables_accra/04_tables) and the transfer scores in {MULTI_DIR}.
 Outputs: {WEB_DATA}/cities.json (list of cities, bounds, notes) and per city in {WEB_DATA}/<city>/:
-         classes_<year>.png, classes_zs_<year>.png, core_<year>.png, prob_<year>.png (Web Mercator overlays),
+         classes_<year>.png, classes_zs_<year>.png, prob_<year>.png (Web Mercator overlays),
          query_<year>.png (values read by the map on click), validation_cells.geojson and stats.json.
 Run:     python release/prepare_webmap_data.py
 """
@@ -70,7 +70,7 @@ CITIES = {
         country="Tanzania",
         role="test",
         region="East Africa",
-        note="Labelled test city, 500 cells. Zero-shot maps undercount deprived fabric here.",
+        note="Labelled test city, 500 cells. Zero-shot maps undercount IDS here.",
     ),
     "capetown": dict(
         name="Cape Town",
@@ -112,24 +112,21 @@ LABELLED = ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
 
 # RGBA colours for the overlays (validated categorical palette)
 C_BUILT = (63, 111, 168, 255)  # formal / other built
-C_DUF = (217, 150, 43, 255)  # deprived/unplanned fabric
-C_CORE = (178, 45, 30, 255)  # core informal settlement
+C_IDS = (217, 150, 43, 255)  # informal and deprived settlements
 RAMP = [(253, 240, 213), (245, 196, 120), (217, 150, 43), (160, 90, 20), (95, 45, 10)]
 
 
-# Map files per city: "duf" is the map shown (pooled 6-city model outside Accra), "duf_zs" the zero-shot map.
+# Map files per city: "ids" is the map shown (pooled 6-city model outside Accra), "ids_zs" the zero-shot map.
 def sources(city):
     if city == "accra":
         base = f"{OUT_DIR}/deliverables_accra/01_rasters"
         return {
-            "duf": f"{base}/deprived_fabric_{{e}}.tif",
-            "core": f"{base}/core_informal_{{e}}.tif",
+            "ids": f"{base}/ids_{{e}}.tif",
         }
     base = f"{MULTI_DIR}/{city}/maps"
     return {
-        "duf": f"{base}/duf_pooled_{{e}}.tif",
-        "duf_zs": f"{base}/deprived_fabric_{{e}}.tif",
-        "core": f"{base}/core_informal_{{e}}.tif",
+        "ids": f"{base}/ids_pooled_{{e}}.tif",
+        "ids_zs": f"{base}/ids_{{e}}.tif",
     }
 
 
@@ -146,8 +143,8 @@ def read_pc(path):
             bounds=r.bounds,
         )
     cls = a[-1]
-    if "p_deprived_unplanned_fabric" in names:
-        p = a[names.index("p_deprived_unplanned_fabric")]
+    if "p_ids" in names:
+        p = a[names.index("p_ids")]
     else:
         p = a[0]
     return p, cls, prof
@@ -203,7 +200,7 @@ def labels_city(city):
                 for who in ["KO", "YB"]:
                     c = r.get(f"{who}_{e}")
                     d[f"{who}_c{e}"] = None if pd.isna(c) else int(c)
-                    f = r.get(f"{who}_duf{e}")
+                    f = r.get(f"{who}_ids{e}")
                     d[f"{who}_d{e}"] = None if pd.isna(f) else str(f)
             rows.append(d)
         g = gpd.GeoDataFrame(rows, geometry=g.geometry.values, crs=g.crs)
@@ -214,10 +211,11 @@ def labels_city(city):
         g = g.rename(columns={"cell_id": "id"})
         for who in ["KO", "YB"]:
             L = pd.read_csv(f"{UP}/{city}/validation/validation_labels_{who}.csv")
+            L = L.rename(columns={ids_col(L, e): f"ids_{e}" for e in EPOCHS})  # older sheets name the IDS answer duf_<year>
             keep = {"cell_id": "id"}
             for e in EPOCHS:
                 keep[f"label_{e}"] = f"{who}_c{e}"
-                keep[f"duf_{e}"] = f"{who}_d{e}"
+                keep[f"ids_{e}"] = f"{who}_d{e}"
             g = g.merge(L[list(keep)].rename(columns=keep), on="id", how="left")
     else:
         return None
@@ -226,7 +224,7 @@ def labels_city(city):
             g[f"{who}_c{e}"] = g[f"{who}_c{e}"].map(
                 lambda v: None if pd.isna(v) else int(v)
             )
-            # DUF answers reduced to one capital letter: Y or N
+            # IDS answers reduced to one capital letter: Y or N
             g[f"{who}_d{e}"] = g[f"{who}_d{e}"].map(
                 lambda v: None if pd.isna(v) else str(v).strip().upper()[:1]
             )
@@ -246,24 +244,16 @@ def stats_city(city, areas):
     s = {"map_area_km2": areas}
     if city == "accra":
         t = f"{OUT_DIR}/deliverables_accra/04_tables"
-        ba = pd.read_csv(f"{t}/broad_area.csv")
-        ba = ba[(ba.reference == "consensus") & (ba.variable == "DUF")]
-        st = json.load(open(f"{t}/strict_final.json"))["combined_areas"]
+        ba = pd.read_csv(f"{t}/ids_area.csv")
+        ba = ba[(ba.reference == "consensus") & (ba.variable == "IDS")]
         s["sample_area_km2"] = {
-            "duf": {
+            "ids": {
                 str(int(r.epoch)): [round(r.km2, 1), round(r.ci, 1)]
                 for r in ba.itertuples()
             },
-            "core": {
-                e: [
-                    round(v["consensus"]["combined"], 1),
-                    round(v["consensus"]["ci"], 1),
-                ]
-                for e, v in st.items()
-            },
             "note": "Stratified estimates from consensus labels, 95% CI half-width.",
         }
-        acc = pd.read_csv(f"{t}/broad_accuracy.csv")
+        acc = pd.read_csv(f"{t}/ids_accuracy.csv")
         acc = acc[acc.reference == "consensus"]
         s["accuracy"] = {
             "kind": "accra",
@@ -276,10 +266,9 @@ def stats_city(city, areas):
                     },
                 }
                 for m in [
-                    "Broad ensemble (map)",
-                    "Broad XGBoost",
-                    "Broad U-Net",
-                    "Strict final",
+                    "Ensemble (map)",
+                    "XGBoost",
+                    "U-Net",
                 ]
             ],
             "note": "F1 against consensus visual labels (both validation rounds, Stehman weights).",
@@ -291,12 +280,8 @@ def stats_city(city, areas):
         arms = ["ZS", "LOCO", "LOCAL", "LOCO+LOC", "LC_25", "LC_50", "LC_100", "LC_200"]
         s["accuracy"] = {
             "kind": "transfer",
-            "duf": {
-                a: round(float(ad[(ad.target == "duf") & (ad.arm == a)].F1.mean()), 2)
-                for a in arms
-            },
-            "core": {
-                a: round(float(ad[(ad.target == "core") & (ad.arm == a)].F1.mean()), 2)
+            "ids": {
+                a: round(float(ad[(ad.target == "ids") & (ad.arm == a)].F1.mean()), 2)
                 for a in arms
             },
             "note": "F1 against consensus labels, mean of epochs and repeats.",
@@ -328,7 +313,7 @@ def main():
         od = f"{OUT}/{city}"
         os.makedirs(od, exist_ok=True)
         src = sources(city)
-        _, _, prof = read_pc(src["duf"].format(e=2023))
+        _, _, prof = read_pc(src["ids"].format(e=2023))
         # Web Mercator grid that covers the city map window
         dst_tr, W, H = calculate_default_transform(
             prof["crs"], "EPSG:3857", prof["width"], prof["height"], *prof["bounds"]
@@ -344,48 +329,41 @@ def main():
         bounds = [[b[1], b[0]], [b[3], b[2]]]  # [[south, west], [north, east]] as Leaflet expects
         areas = {}
         for e in EPOCHS:
-            p_duf, c_duf, pr = read_pc(src["duf"].format(e=e))
-            p_core, c_core, _ = read_pc(src["core"].format(e=e))
-            valid = c_duf != 255
+            p_ids, c_ids, pr = read_pc(src["ids"].format(e=e))
+            valid = c_ids != 255
             areas[str(e)] = {  # 100 m equal-area cells = 1 ha each
-                "built": round(float(((c_duf == 1) | (c_duf == 2)).sum()) / 100, 1),
-                "duf": round(float((c_duf == 2).sum()) / 100, 1),
-                "core": round(float((c_core == 2).sum()) / 100, 1),
+                "built": round(float(((c_ids == 1) | (c_ids == 2)).sum()) / 100, 1),
+                "ids": round(float((c_ids == 2).sum()) / 100, 1),
             }
-            # DUF class, core class and both probabilities on the Web Mercator grid
-            wc = warp(np.where(valid, c_duf, 255), pr, dst_tr, W, H, 255)
-            wk = warp(c_core, pr, dst_tr, W, H, 255)
-            wp = np.nan_to_num(warp(p_duf, pr, dst_tr, W, H, 0))
-            wq = np.nan_to_num(warp(p_core, pr, dst_tr, W, H, 0))
+            # IDS class and probability on the Web Mercator grid
+            wc = warp(np.where(valid, c_ids, 255), pr, dst_tr, W, H, 255)
+            wp = np.nan_to_num(warp(p_ids, pr, dst_tr, W, H, 0))
             rgba = np.zeros((H, W, 4), "uint8")
-            # Overlay images: built/DUF classes, core informal, and DUF probability.
+            # Overlay images: built/IDS classes and IDS probability.
             rgba[wc == 1] = C_BUILT
-            rgba[wc == 2] = C_DUF
+            rgba[wc == 2] = C_IDS
             save_png(rgba, f"{od}/classes_{e}.png")
-            rgba = np.zeros((H, W, 4), "uint8")
-            rgba[wk == 2] = C_CORE
-            save_png(rgba, f"{od}/core_{e}.png")
             save_png(ramp(np.where(wc == 255, 0, wp)), f"{od}/prob_{e}.png")
-            # query grid: R = DUF class + 3 * core flag (255 = no data), G = p(DUF), B = p(core)
-            r = np.where(wc == 255, 255, wc + 3 * (wk == 2)).astype("uint8")
+            # query grid: R = class 0 non-built / 1 formal or other built / 2 IDS (255 = no data), G = p(IDS), B unused (0)
+            r = np.where(wc == 255, 255, wc).astype("uint8")
             q = np.dstack(
                 [
                     r,
                     np.round(np.clip(wp, 0, 1) * 250),
-                    np.round(np.clip(wq, 0, 1) * 250),
+                    np.zeros_like(wp),
                 ]
             ).astype("uint8")
             save_png(q, f"{od}/query_{e}.png")
             # Transfer cities also get the zero-shot map, so users can compare it with the pooled model.
-            if "duf_zs" in src:
-                p_zs, c_zs, pz = read_pc(src["duf_zs"].format(e=e))
-                areas[str(e)]["duf_zero_shot"] = round(
+            if "ids_zs" in src:
+                p_zs, c_zs, pz = read_pc(src["ids_zs"].format(e=e))
+                areas[str(e)]["ids_zero_shot"] = round(
                     float((c_zs == 2).sum()) / 100, 1
                 )
                 wz = warp(c_zs, pz, dst_tr, W, H, 255)
                 rgba = np.zeros((H, W, 4), "uint8")
                 rgba[wz == 1] = C_BUILT
-                rgba[wz == 2] = C_DUF
+                rgba[wz == 2] = C_IDS
                 save_png(rgba, f"{od}/classes_zs_{e}.png")
         g = labels_city(city)
         if g is not None:
@@ -403,7 +381,7 @@ def main():
                 **meta,
                 "bounds": bounds,
                 "size": [W, H],
-                "has_zero_shot": "duf_zs" in src,
+                "has_zero_shot": "ids_zs" in src,
                 "n_cells": 0 if g is None else int(len(g)),
                 "center": [
                     (bounds[0][0] + bounds[1][0]) / 2,

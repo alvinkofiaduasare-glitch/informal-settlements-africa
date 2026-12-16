@@ -1,14 +1,14 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Round 3 (attribute-only): add yes/no 'high-density deprived/unplanned fabric' (DUF) to the 1,830 cells already labelled.
-Prefill: interpreter's code 1 -> N, code 3 -> Y (strict is a subset of broad), 9/missing -> '-'. Only code-2 epochs are blank.
+"""Round 3 (attribute-only): add yes/no informal and deprived settlements (IDS) to the 1,830 cells already labelled.
+Prefill: interpreter's code 1 -> N, code 3 -> Y (the narrow informal class is always IDS), 9/missing -> '-'. Only code-2 epochs are blank.
 
-Stage: 14 (validation round 3: the deprived/unplanned fabric attribute). Accra.
-Why:     rounds 1 and 2 labelled core informal settlement. The broad map layer covers more than that, so the
-         interpreters went back to the same cells and answered yes/no "deprived/unplanned fabric" (DUF).
+Stage: 14 (validation round 3: the informal and deprived settlements attribute). Accra.
+Why:     rounds 1 and 2 labelled a narrow visual informal class. The maps cover more than that, so the
+         interpreters went back to the same cells and answered yes/no "informal and deprived settlements" (IDS).
 Inputs:  round-1 and round-2 keys and labels (validate_visual.py, validate_round2.py) and their cell files.
-Outputs: {OUT_DIR}/validation_broad/broad_labels_KO.csv and _YB.csv (each interpreter's own sheet),
-         broad_cells.gpkg and broad_cells.kml (only the cells that still need an answer).
+Outputs: {OUT_DIR}/validation_ids/ids_labels_KO.csv and _YB.csv (each interpreter's own sheet),
+         ids_cells.gpkg and ids_cells.kml (only the cells that still need an answer).
 Only cells an interpreter coded 2 (formal/other built) need a new answer: code 1 is always "N" and code 3 always "Y".
 """
 
@@ -18,7 +18,7 @@ import sys, io, contextlib, numpy as np, pandas as pd, geopandas as gpd
 # Importing the validation scripts runs them; their printed output is hidden here.
 with contextlib.redirect_stdout(io.StringIO()):
     import validate_visual as V1, validate_round2 as V2
-OUT = f"{OUT_DIR}/validation_broad/"
+OUT = f"{OUT_DIR}/validation_ids/"
 import os
 
 os.makedirs(OUT, exist_ok=True)
@@ -45,22 +45,22 @@ for i in ["KO", "YB"]:
     D = pd.concat(rows, ignore_index=True)
     for e in E:
         c = D[f"your_code_{e}"]
-        D[f"duf_{e}"] = np.select([c == 1, c == 3, c == 2], ["N", "Y", ""], "-")  # prefill: code 1 -> N, code 3 -> Y, code 2 -> blank (to answer), 9 -> '-'
-        D[f"duf_conf_{e}"] = ""
+        D[f"ids_{e}"] = np.select([c == 1, c == 3, c == 2], ["N", "Y", ""], "-")  # prefill: code 1 -> N, code 3 -> Y, code 2 -> blank (to answer), 9 -> '-'
+        D[f"ids_conf_{e}"] = ""
     D["notes"] = ""
     D["interpreter"] = i
     D = D[
         ["cell_id", "round", "lon", "lat"]
-        + [f"{p}_{e}" for e in E for p in ["your_code", "duf", "duf_conf"]]
+        + [f"{p}_{e}" for e in E for p in ["your_code", "ids", "ids_conf"]]
         + ["interpreter", "notes"]
     ]
-    todo = (D[[f"duf_{e}" for e in E]] == "").any(axis=1)  # rows with at least one blank answer
+    todo = (D[[f"ids_{e}" for e in E]] == "").any(axis=1)  # rows with at least one blank answer
     need |= set(D.cell_id[todo])
     stats[i] = dict(
         cells_to_open=int(todo.sum()),
-        cell_epochs_to_answer=int((D[[f"duf_{e}" for e in E]] == "").values.sum()),
+        cell_epochs_to_answer=int((D[[f"ids_{e}" for e in E]] == "").values.sum()),
     )
-    D.to_csv(OUT + f"broad_labels_{i}.csv", index=False)
+    D.to_csv(OUT + f"ids_labels_{i}.csv", index=False)
 print(stats)
 # Polygons of the cells to open, for Google Earth (KML) and QGIS (GeoPackage).
 G = pd.concat(
@@ -70,6 +70,6 @@ G = pd.concat(
     ]
 )
 G = G[G.cell_id.isin(need)][["cell_id", "geometry"]].sort_values("cell_id")
-G.to_file(OUT + "broad_cells.gpkg", driver="GPKG")
-G.to_crs(4326).to_file(OUT + "broad_cells.kml", driver="KML")
+G.to_file(OUT + "ids_cells.gpkg", driver="GPKG")
+G.to_crs(4326).to_file(OUT + "ids_cells.kml", driver="KML")
 print(len(G))

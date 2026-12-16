@@ -13,9 +13,9 @@ The repository covers the whole chain: data download, feature building, a silver
 
 ## Main findings
 
-- **Two layers, not one.** The study separates *high-density deprived/unplanned fabric* (DUF), which is built-up land with the morphology of unplanned and deprived neighbourhoods, from *core informal settlement*, which is what interpreters call an informal settlement on very high resolution imagery. DUF can be mapped. Core informal settlement can only be estimated from a labelled sample.
+- **The mappable target is informal and deprived settlements (IDS).** IDS is built-up land with the physical form of informal and deprived neighbourhoods: dense roofs with narrow gaps, no car access, no planned layout, small low-rise buildings and little open space (at least three of five indicators). Classic informal settlements are part of IDS. The models reach about 80% of the agreement between two interpreters on this target, while a narrow visual definition of informal settlement could not be mapped reliably at 10 m.
 - **Pattern travels, spectra stay home.** A ResNet-34 U-Net, which learns spatial pattern from 10 m imagery, transferred from Accra to other regions. An XGBoost model on spectral features did well in West Africa but failed in East and Southern Africa.
-- **A few hundred local labels are enough to adapt.** Stacking the Accra models with local labels from about 500 cells lifted DUF F1 to 0.54 to 0.78 in the six test cities.
+- **A few hundred local labels are enough to adapt.** Stacking the Accra models with local labels from about 500 cells lifted IDS F1 to 0.54 to 0.78 in the six test cities.
 - **Change comes from the sample, not the map.** Differencing maps from separate epochs overstates change. Area and change are reported from paired sample labels with confidence intervals.
 
 ## Repository layout
@@ -27,7 +27,7 @@ pipeline/       every analysis step as a script (see run order below)
   cities.py     study windows for the transfer cities
 scripts/        shell drivers for the transfer cities
 release/        builds the public data release and the web map data
-webmap/         Informal Settlements Atlas: static site plus a small local server
+webmap/         Informal and Deprived Settlements Atlas: static site plus a small local server
 presentation/   figure and deck scripts for the seminar slides
 docs/protocols/ interpreter protocols for each labelling round
 docs/CODE_GUIDE.md  what every script does, its stage, inputs and outputs
@@ -124,20 +124,22 @@ python predict_ml.py s2,s1 XGB pooled && python predict_unetgpu.py MODEL_DIR STA
 python change_area.py pred_s2-s1_pooled_XGB oofall_s2-s1_pooled_XGB.npy
 ```
 
-### 5. Accra: visual validation and the two layers
+### 5. Accra: visual validation
 
 ```bash
 python make_validation_pack.py   # round 1: 1,100 blind stratified cells
-python validate_visual.py        # accuracy and area against both interpreters
-python strict_model.py && python strict_maps.py          # core informal layer
-python make_validation_round2.py && python validate_round2.py
-python strict_pooled.py && python save_core_model.py     # final core model
-python make_broad_pack.py && python validate_broad.py    # DUF yes/no labels
+python validate_visual.py        # accuracy and area against both interpreters (narrow informal class)
+python validate_round2.py        # round 2: 730 further cells (pack built by archive/core_informal/make_validation_round2.py)
+python make_ids_pack.py && python validate_ids.py        # round 3: IDS yes/no labels, accuracy, area and change
 python ring_growth.py && python scale_sensitivity.py
 python make_deliverables.py
 ```
 
 The interpreters follow the protocols in `docs/protocols/`. They never see the files under `analyst_only/`.
+
+Rounds 1 and 2 used a narrow visual definition of informal settlement (code 3). A second-stage model for that
+narrow class did not reach useful accuracy and was dropped; its scripts are kept for the record in
+`archive/core_informal/` and are not part of the pipeline. Code 3 always counts as IDS.
 
 ### 6. Transfer to other cities
 
@@ -148,7 +150,7 @@ bash ../scripts/run_all_cities.sh        # zero-shot maps and a 500-cell blind p
 CITY=kumasi python extract_labelled.py   # repeat for each labelled city
 python score_transfer.py                 # zero-shot accuracy (Stehman estimator)
 python transfer_adapt.py                 # leave-one-city-out, local-only, combined, learning curve
-python pooled_duf.py train && python pooled_duf.py map
+python pooled_ids.py train && python pooled_ids.py map
 ```
 
 ### 7. Release and web map

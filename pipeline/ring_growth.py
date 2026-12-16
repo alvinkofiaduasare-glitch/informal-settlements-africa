@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Sample-based (Stehman/Olofsson) built-up and strict-informal area by distance-from-CBD band, per interpreter,
+"""Sample-based (Stehman/Olofsson) built-up area by distance-from-CBD band, per interpreter,
 rounds 1 and 2 combined by inverse variance; compared with map totals per band.
 
 Stage: 13 (where growth happens: rings around the centre). Accra.
 Inputs:  round-1 and round-2 labels (validate_visual.py, validate_round2.py), {WORK_ROOT}/context.tif
-         (distance to the centre), broad_fabric_<year>.tif and strict_final_<year>.tif (for map totals).
+         (distance to the centre), ids_<year>.tif (for map totals).
 Outputs: {WORK_ROOT}/ring_growth_sample.csv (sample estimates per ring, interpreter and year, with 95 % CI
          and 2017-2026 change) and ring_growth_maps.csv (the same totals read from the maps).
 """
@@ -50,7 +50,7 @@ def comb(a, b):
 
 rows = []
 for k, lab in enumerate(LAB):
-    for what, cls in [("built-up", [1, 2]), ("strict informal", [2])]:  # built-up = codes formal + informal; strict informal = code informal only
+    for what, cls in [("built-up", [1, 2])]:  # built-up = codes 2 and 3 (formal/other built and narrow informal), as 0-based labels 1 and 2
         for i in ["KO", "YB"]:
             r = {}
             for e in [2017, 2020, 2023, 2026]:
@@ -105,10 +105,8 @@ T = pd.DataFrame(rows)
 # Map totals per ring for comparison (map-based, not used for the change estimates).
 mp = []
 for e in [2017, 2026]:
-    with rasterio.open(f"{OUT_DIR}/maps/broad_fabric_{e}.tif") as r:
+    with rasterio.open(f"{OUT_DIR}/maps/ids_{e}.tif") as r:
         B = r.read(4)
-    with rasterio.open(f"{WORK_ROOT}/strict_final_{e}.tif") as r:
-        S = r.read(2)
     ring = np.digitize(Dk, bins) - 1
     for k, lab in enumerate(LAB):
         mp.append(
@@ -116,15 +114,14 @@ for e in [2017, 2026]:
                 epoch=e,
                 band=lab,
                 map_built=((B >= 1) & (B < 255) & (ring == k)).sum() / 100,
-                map_broad=((B == 2) & (ring == k)).sum() / 100,
-                map_strict=((S == 2) & (ring == k)).sum() / 100,
+                map_ids=((B == 2) & (ring == k)).sum() / 100,
             )
         )
 M = pd.DataFrame(mp)
 T.to_csv(f"{WORK_ROOT}/ring_growth_sample.csv", index=False)
 M.to_csv(f"{WORK_ROOT}/ring_growth_maps.csv", index=False)
 pd.set_option("display.width", 250)
-for w in ["built-up", "strict informal"]:
+for w in ["built-up"]:
     print(w)
     print(
         T[T.variable == w][
@@ -146,7 +143,7 @@ for w in ["built-up", "strict informal"]:
     )
 print(
     M.pivot_table(
-        index="band", columns="epoch", values=["map_built", "map_broad", "map_strict"]
+        index="band", columns="epoch", values=["map_built", "map_ids"]
     )
     .reindex(LAB)
     .round(1)

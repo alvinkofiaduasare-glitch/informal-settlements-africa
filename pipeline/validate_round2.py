@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Round-2 independent validation of the strict-informal and broad layers (730 cells, 6 strata from the strict maps
-and 2017-2026 change; none of the cells was used in training). Stehman (2014) estimator for strata != map classes,
-Olofsson-style change-area estimates, inter-rater agreement. Acceptance criteria set on 9 Dec 2026:
-strict informal F1 >= 0.50 (or >= 80% of inter-interpreter agreement) and 95% CI of informal area within ~ +/-25%.
+"""Round-2 independent validation (730 cells, 6 strata drawn from a narrow-informal map and its 2017-2026 change;
+none of the cells was used in training). The interpreters applied the narrow visual definition of informal
+settlement (code 3). Stehman (2014) estimator for strata != map classes, Olofsson-style change-area estimates,
+inter-rater agreement. The round-2 cells and labels are reused for IDS in validate_ids.py.
 
 Stage: 11 (accuracy, area and change against the visual labels, round 2). Accra.
 Inputs:  round-2 key and the label files validation_labels_KO.csv / _YB.csv in {LABELS_DIR}/validation_round2/;
-         core informal maps strict_<year>.tif, XGBoost and GPU U-Net probabilities.
+         XGBoost and GPU U-Net probabilities.
 Outputs: {WORK_ROOT}/round2_accuracy.csv and round2_validation.json (agreement, accuracy, area and change).
 The strata here are the six sampling strata, not map classes, so every map is scored with the
 Stehman (2014) estimator using each stratum's size N_h.
@@ -40,18 +40,15 @@ UF = {
     2023: "unetgpu/pred_unetgpu_2023",
     2026: "unetgpu_cpu/pred_unetgpu_2026h",
 }
-# Map classes at the sample cells: core informal layer, and the broad layer from each model and their mean.
+# Map classes at the sample cells from each model and their mean.
 maps = {}
 for e in EP:
     with rasterio.open(f"{WORK_ROOT}/pred_s2-s1_pooled_XGB_{e}.tif") as r:
         X = r.read([1, 2, 3])[:, r_, c_]
     Uu = np.load(f"{WORK_ROOT}/{UF[e]}.npy")[:, r_, c_]
-    with rasterio.open(f"{WORK_ROOT}/strict_{e}.tif") as r:
-        S = r.read(2)[r_, c_]
-    maps[(e, "Strict layer")] = S
-    maps[(e, "Broad ensemble")] = ((X + Uu) / 2).argmax(0)
-    maps[(e, "Broad XGBoost")] = X.argmax(0)
-    maps[(e, "Broad U-Net")] = Uu.argmax(0)
+    maps[(e, "Ensemble")] = ((X + Uu) / 2).argmax(0)
+    maps[(e, "XGBoost")] = X.argmax(0)
+    maps[(e, "U-Net")] = Uu.argmax(0)
 
 
 def lab(i, e):
@@ -172,7 +169,7 @@ T = pd.DataFrame(R["acc"])
 T.to_csv(f"{WORK_ROOT}/round2_accuracy.csv", index=False)
 
 
-# change 2017 -> 2026 (and 2017->2023) in informal area, per interpreter and consensus; plus accuracy of the strict-map change classes
+# change 2017 -> 2026 (and 2017->2023) in narrow-informal area, per interpreter and consensus
 def chg(a, b):
     # Net change, gain and loss of informal area (km2) between two epochs from paired labels, with 95 % intervals.
     m = np.isfinite(a) & np.isfinite(b)
@@ -199,28 +196,6 @@ for e0, e1 in [(2017, 2020), (2020, 2023), (2023, 2026), (2017, 2023), (2017, 20
     R["change"][f"{e0}-{e1}"]["consensus"] = chg(a, b)
 
 
-# map change-class accuracy (strict layer, 2017->2026): classes stable/gain/loss/never
-def cc(x0, x1):
-    # Change class of a cell: 0 stable informal, 1 gain, 2 loss, 3 never informal.
-    return np.where(
-        (x0 == 2) & (x1 == 2), 0, np.where(x1 == 2, 1, np.where(x0 == 2, 2, 3))
-    )
-
-
-# Accuracy of the map's own change classes 2017 -> 2026 (does the map find real gains and losses?).
-mc = cc(maps[(2017, "Strict layer")], maps[(2026, "Strict layer")]).astype(float)
-R["change_class_acc"] = {}
-for rv in ["consensus", "KO", "YB"]:
-    a, b = refs(2017)[rv], refs(2026)[rv]
-    m = np.isfinite(a) & np.isfinite(b)
-    rc = np.where(m, cc(a, b), -9).astype(float)
-    out = {}
-    for k, nm in enumerate(["stable_informal", "gain", "loss"]):
-        hit = ((mc == k) & (rc == k)).astype(float)
-        ua, _ = ratio(hit, (mc == k).astype(float), m)
-        pa, _ = ratio(hit, (rc == k).astype(float), m)
-        out[nm] = dict(UA=ua, PA=pa)
-    R["change_class_acc"][rv] = out
 json.dump(R, open(f"{WORK_ROOT}/round2_validation.json", "w"), indent=1, default=float)
 pd.set_option("display.width", 250)
 print("strata", R["strata"])
@@ -256,12 +231,4 @@ print(
     .round(3)
     .to_string()
 )
-print(
-    T[(T.reference != "consensus") & (T["map"] == "Strict layer")][
-        ["epoch", "reference", "F1_informal", "inf_area", "inf_area_ci"]
-    ]
-    .round(2)
-    .to_string()
-)
 print(json.dumps(R["change"], indent=0, default=lambda x: round(float(x), 1))[:2500])
-print(json.dumps(R["change_class_acc"], default=lambda x: round(float(x), 2)))

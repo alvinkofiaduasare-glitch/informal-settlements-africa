@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Round 3: validation of the broad layer ('high-density deprived/unplanned fabric', DUF) against the yes/no DUF
+"""Round 3: validation of the map of informal and deprived settlements (IDS) against the yes/no IDS
 attribute added by both interpreters to the 1,830 cells of rounds 1 and 2. Same design-based estimators as before
 (Stehman 2014 for strata != map classes); rounds combined by inverse variance.
 
-Stage: 14 (accuracy, area and change of deprived/unplanned fabric). Accra.
-Inputs:  {LABELS_DIR}/validation_broad/broad_labels_KO.csv and _YB.csv (yes/no DUF answers),
-         rounds 1 and 2 (validate_visual.py, validate_round2.py), broad_fabric_<year>.tif, context.tif.
-Outputs: {WORK_ROOT}/broad_accuracy.csv, broad_area.csv, broad_change.csv, broad_rings.csv, broad_validation.json.
+Stage: 14 (accuracy, area and change of informal and deprived settlements). Accra.
+Inputs:  {LABELS_DIR}/validation_ids/ids_labels_KO.csv and _YB.csv (yes/no IDS answers),
+         rounds 1 and 2 (validate_visual.py, validate_round2.py), ids_<year>.tif, context.tif.
+Outputs: {WORK_ROOT}/ids_accuracy.csv, ids_area.csv, ids_change.csv, ids_rings.csv, ids_validation.json.
 Each estimate is made in round 1 and round 2 with that round's design, then combined by inverse variance.
 """
 
@@ -17,12 +17,12 @@ import sys, io, contextlib, json, numpy as np, pandas as pd, rasterio
 # Importing the validation scripts runs them; their printed output is hidden here.
 with contextlib.redirect_stdout(io.StringIO()):
     import validate_visual as V1, validate_round2 as V2
-U = f"{LABELS_DIR}/validation_broad/"
+U = f"{LABELS_DIR}/validation_ids/"
 EP = [2017, 2020, 2023, 2026]
 # Round-3 answer sheets, read as text so 'N' is not turned into a missing value.
 L = {
     i: pd.read_csv(
-        U + f"broad_labels_{i}.csv", keep_default_na=False, dtype=str
+        U + f"ids_labels_{i}.csv", keep_default_na=False, dtype=str
     ).set_index("cell_id")
     for i in ["KO", "YB"]
 }
@@ -31,8 +31,8 @@ with rasterio.open(f"{WORK_ROOT}/context.tif") as r:
     Dk = r.read(nm.index("dist_cbd_km") + 1)  # distance to the city centre, km
 BR = {}
 for e in EP:
-    with rasterio.open(f"{OUT_DIR}/maps/broad_fabric_{e}.tif") as r:
-        BR[e] = r.read(4)  # band 4 = DUF map class (2 = deprived/unplanned fabric)
+    with rasterio.open(f"{OUT_DIR}/maps/ids_{e}.tif") as r:
+        BR[e] = r.read(4)  # band 4 = map class (2 = informal and deprived settlements)
 
 
 # One validation round with its stratified design: cell ids and positions, strata and stratum weights.
@@ -46,9 +46,9 @@ class D:
         s.N = V.N
         s.H = len(nh_keys)
 
-    def duf(s, i, e):
-        # Interpreter i's DUF answer for epoch e: 1 yes, 0 no, missing otherwise.
-        v = L[i].loc[s.ids, f"duf_{e}"].values
+    def ids_ans(s, i, e):
+        # Interpreter i's IDS answer for epoch e: 1 yes, 0 no, missing otherwise.
+        v = L[i].loc[s.ids, ids_col(L[i], e)].values
         return np.where(v == "Y", 1.0, np.where(v == "N", 0.0, np.nan))
 
     def est(s, y, m):
@@ -83,31 +83,23 @@ def comb(a, b):  # (est, var) pairs
 
 
 def ref(d, rv, e):
-    # DUF reference: interpreter KO, YB, or cells where both agree (consensus).
-    a, b = d.duf("KO", e), d.duf("YB", e)
+    # IDS reference: interpreter KO, YB, or cells where both agree (consensus).
+    a, b = d.ids_ans("KO", e), d.ids_ans("YB", e)
     return {"KO": a, "YB": b, "consensus": np.where(a == b, a, np.nan)}[rv]
 
 
 def mapv(d, e, which):
-    # 1 where a given map calls the cell DUF, at the sample cells of round d.
-    if which == "Broad ensemble (map)":
+    # 1 where a given map calls the cell IDS, at the sample cells of round d.
+    if which == "Ensemble (map)":
         return (BR[e][d.r, d.c] == 2).astype(float)
-    if which == "Broad XGBoost":
-        return (d.V.maps[(e, "XGBoost" if d is D1 else "Broad XGBoost")] == 2).astype(
-            float
-        )
-    if which == "Broad U-Net":
-        return (d.V.maps[(e, "U-Net" if d is D1 else "Broad U-Net")] == 2).astype(float)
-    if which == "Strict final":
-        with rasterio.open(f"{WORK_ROOT}/strict_final_{e}.tif") as r:
-            return (r.read(2)[d.r, d.c] == 2).astype(float)
+    return (d.V.maps[(e, which)] == 2).astype(float)  # "XGBoost" or "U-Net"
 
 
 out = {"interrater": {}, "accuracy": [], "area": [], "change": [], "rings": []}
-# inter-rater (unweighted, pooled sample) on DUF, all cells and among cells both coded 2
+# inter-rater (unweighted, pooled sample) on IDS, all cells and among cells both coded 2
 for e in EP:
-    a = np.concatenate([d.duf("KO", e) for d in (D1, D2)])
-    b = np.concatenate([d.duf("YB", e) for d in (D1, D2)])
+    a = np.concatenate([d.ids_ans("KO", e) for d in (D1, D2)])
+    b = np.concatenate([d.ids_ans("YB", e) for d in (D1, D2)])
     c2 = np.concatenate(
         [(d.V.lab("KO", e) == 1) & (d.V.lab("YB", e) == 1) for d in (D1, D2)]
     )
@@ -129,10 +121,9 @@ for e in EP:
 for e in EP:
     for rv in ["consensus", "KO", "YB"]:
         for mn in [
-            "Broad ensemble (map)",
-            "Broad XGBoost",
-            "Broad U-Net",
-            "Strict final",
+            "Ensemble (map)",
+            "XGBoost",
+            "U-Net",
         ]:
             res = {}
             for k in ["OA", "UA", "PA"]:
@@ -165,7 +156,7 @@ for e in EP:
             out["accuracy"].append(row)
 
 
-# areas (DUF, DUF-not-strict) and change
+# areas and change
 def area(fn):
     # Area (km2) and variance in each round for the indicator returned by fn.
     r = []
@@ -178,15 +169,11 @@ def area(fn):
 
 for rv in ["consensus", "KO", "YB"]:
     for e in EP:
-        for what in ["DUF", "DUF but not strict informal"]:
+        for what in ["IDS"]:
 
-            def fn(d, e=e, what=what):
+            def fn(d, e=e):
                 rf = ref(d, rv, e)
                 m = np.isfinite(rf)
-                if what != "DUF":
-                    s = d.V.refs(e)[rv]
-                    m = m & np.isfinite(s)
-                    rf = np.nan_to_num(rf) * (s != 2)
                 return np.nan_to_num(rf), m
 
             a = area(fn)
@@ -257,7 +244,7 @@ for rv in ["consensus", "KO", "YB"]:
         row["change"] = c[0]
         row["change_ci"] = 1.96 * np.sqrt(c[1])
         out["rings"].append(row)
-mapA = {e: float((BR[e] == 2).sum() / 100) for e in EP}  # DUF area read straight from the maps, for comparison with the sample estimates
+mapA = {e: float((BR[e] == 2).sum() / 100) for e in EP}  # IDS area read straight from the maps, for comparison with the sample estimates
 pd.set_option("display.width", 250)
 print("interrater")
 print(pd.DataFrame(out["interrater"]).T.round(3).to_string())
@@ -283,19 +270,19 @@ print(
 )
 Ar = pd.DataFrame(out["area"])
 print(Ar.round(1).to_string())
-print("map broad area", mapA)
+print("map IDS area", mapA)
 C = pd.DataFrame(out["change"])
 print(C.round(1).to_string())
 Rg = pd.DataFrame(out["rings"])
 print(Rg.round(1).to_string())
 W = f"{WORK_ROOT}/"
-A.to_csv(W + "broad_accuracy.csv", index=False)
-Ar.to_csv(W + "broad_area.csv", index=False)
-C.to_csv(W + "broad_change.csv", index=False)
-Rg.to_csv(W + "broad_rings.csv", index=False)
+A.to_csv(W + "ids_accuracy.csv", index=False)
+Ar.to_csv(W + "ids_area.csv", index=False)
+C.to_csv(W + "ids_change.csv", index=False)
+Rg.to_csv(W + "ids_rings.csv", index=False)
 json.dump(
     {"interrater": out["interrater"], "map_area_km2": mapA},
-    open(W + "broad_validation.json", "w"),
+    open(W + "ids_validation.json", "w"),
     indent=1,
     default=float,
 )

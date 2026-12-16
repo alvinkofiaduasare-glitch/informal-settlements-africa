@@ -1,6 +1,6 @@
 /*
- * Informal Settlements Atlas
- * District maps of deprived/unplanned fabric and core informal settlement, 2017 to 2026.
+ * Informal and Deprived Settlements Atlas
+ * District maps of informal and deprived settlements (IDS), 2017 to 2026.
  *
  * Author: Alvin Kofi Adu-Asare
  * License: MIT
@@ -9,7 +9,7 @@
   "use strict";
 
   // ------------------------------------------------------------------ constants
-  const C = { duf: "#D9962B", core: "#B22D1E", built: "#3F6FA8", ink: "#18232e", ink3: "#7a8692", grid: "#edf0f3", accent: "#0f7f74" };  // colours of the three map classes and the interface
+  const C = { ids: "#D9962B", built: "#3F6FA8", ink: "#18232e", ink3: "#7a8692", grid: "#edf0f3", accent: "#0f7f74" };  // colours of the map classes and the interface
   // 5-step colour ramps for the district choropleth (div = diverging, for change)
   const RAMPS = {
     amber: ["#fbeccb", "#f3c97c", "#d9962b", "#a8691a", "#6b3f0c"],
@@ -18,18 +18,17 @@
     div: ["#2c6e9e", "#9cc3df", "#ececec", "#f0b86a", "#b46a12"],
   };
   // District measures the user can choose. get(p, y) reads them from the district properties
-  // (b = built, d = DUF, c = core km2 per year, from prepare_districts.py). The share is hidden under 0.3 km2 built.
+  // (b = built, d = IDS km2 per year, from prepare_districts.py). The share is hidden under 0.3 km2 built.
   const MEASURES = {
-    share: { label: "Share of built-up that is deprived", short: "Deprived share", unit: "%", ramp: "amber", dp: 0,
+    share: { label: "Share of built-up in informal and deprived settlements", short: "IDS share", unit: "%", ramp: "amber", dp: 0,
       get: (p, y) => (p[`b${y}`] >= 0.3 ? (100 * p[`d${y}`]) / p[`b${y}`] : null) },
-    duf: { label: "Deprived/unplanned area", short: "Deprived area", unit: "km²", ramp: "amber", dp: 1, get: (p, y) => p[`d${y}`] },
-    core: { label: "Core informal area", short: "Core informal", unit: "km²", ramp: "red", dp: 1, get: (p, y) => p[`c${y}`] },
-    change: { label: "Change in deprived area since 2017", short: "Change since 2017", unit: "km²", ramp: "div", dp: 1, signed: true,
+    ids: { label: "Area of informal and deprived settlements", short: "IDS area", unit: "km²", ramp: "amber", dp: 1, get: (p, y) => p[`d${y}`] },
+    change: { label: "Change in IDS area since 2017", short: "Change since 2017", unit: "km²", ramp: "div", dp: 1, signed: true,
       get: (p, y) => p[`d${y}`] - p.d2017 },
     built: { label: "Built-up area", short: "Built-up", unit: "km²", ramp: "blue", dp: 1, get: (p, y) => p[`b${y}`] },
   };
   const ROLE = { development: ["Development site", "b-dev"], test: ["Checked", "b-test"], unlabelled: ["Not checked", "b-none"] };  // badge text and CSS class per city role
-  const CAT = { nonbuilt: ["Non-built", "#ffffff"], formal: ["Other built-up", C.built], duf: ["Deprived/unplanned", C.duf], core: ["Core informal", C.core], noimg: ["No clear image", "#c9ced4"], disagree: ["Interpreters disagree", "#8a8a8a"] };  // label categories of the sample cells: name and colour
+  const CAT = { nonbuilt: ["Non-built", "#ffffff"], formal: ["Other built-up", C.built], ids: ["Informal and deprived", C.ids], noimg: ["No clear image", "#c9ced4"], disagree: ["Interpreters disagree", "#8a8a8a"] };  // label categories of the sample cells: name and colour
 
   // small helpers: select one / all elements, number formatting, signed numbers, HTML escaping
   const $ = (s, el = document) => el.querySelector(s);
@@ -40,7 +39,7 @@
 
   // ------------------------------------------------------------------ state
   // S = everything the user has chosen (city, year, measure, district, layers, basemap); saved in the URL
-  const S = { city: null, year: 2026, measure: "share", district: null, detail: false, rl: { cls: true, core: true, prob: false }, rop: 0.85, cells: false, bm: "imagery", showAll: false, q: "" };
+  const S = { city: null, year: 2026, measure: "share", district: null, detail: false, rl: { cls: true, prob: false }, rop: 0.85, cells: false, bm: "imagery", showAll: false, q: "" };
   let META, YEARS = [2017, 2020, 2023, 2026], CITY = null, STATS = null, DIST = null;
   const cache = {};
   // fetch JSON once and keep it in memory
@@ -168,15 +167,15 @@
   }
 
   // ------------------------------------------------------------------ 100 m detail and sample cells
-  const detail = { cls: null, core: null, prob: null };
-  const RFILE = { cls: "classes", core: "core", prob: "prob" };
-  // Show the 100 m overlay images (classes, core, probability) for the chosen year.
+  const detail = { cls: null, prob: null };
+  const RFILE = { cls: "classes", prob: "prob" };
+  // Show the 100 m overlay images (classes, probability) for the chosen year.
   function syncDetail() {
-    ["cls", "core", "prob"].forEach((k) => { if (detail[k]) { map.removeLayer(detail[k]); detail[k] = null; } });
+    ["cls", "prob"].forEach((k) => { if (detail[k]) { map.removeLayer(detail[k]); detail[k] = null; } });
     $("#dist-opts").hidden = S.detail; $("#pix-opts").hidden = !S.detail;
     $$(".view button").forEach((b) => b.setAttribute("aria-checked", (b.dataset.view === "pixels") === S.detail));
     if (S.detail && CITY) {
-      ["prob", "cls", "core"].forEach((k) => {
+      ["prob", "cls"].forEach((k) => {
         if (S.rl[k]) detail[k] = L.imageOverlay(`data/${CITY.id}/${RFILE[k]}_${S.year}.png`, CITY.bounds, { pane: "detail", className: "pix", opacity: S.rop }).addTo(map);
       });
     }
@@ -188,7 +187,7 @@
     if (DIST) drawDistricts();
     saveHash();
   }
-  // pixel query from the encoded grids (R: class + 3 x core flag, G: p(deprived), B: p(core))
+  // pixel query from the encoded grids (R: class 0 non-built / 1 other built / 2 IDS, G: p(IDS))
   const qcache = {};
   // Load the query_<year>.png images into canvases once, so clicked cells can be read without a server.
   function loadQuery(city) {
@@ -199,7 +198,7 @@
       im.src = `data/${city}/query_${y}.png`;
     }))));
   }
-  // Value of the 100 m cell under a map position: class, P(DUF) and P(core), stored as 0-250 in G and B.
+  // Value of the 100 m cell under a map position: class and P(IDS), stored as 0-250 in G.
   function pixelAt(ll, q) {
     if (!q) return null;
     const nw = L.CRS.EPSG3857.project(L.latLng(CITY.bounds[1][0], CITY.bounds[0][1]));
@@ -209,7 +208,7 @@
     if (x < 0 || y < 0 || x >= q.w || y >= q.h) return null;
     const i = (y * q.w + x) * 4, r = q.d[i];
     if (r === 255) return null;
-    return { k: r >= 3 ? "core" : ["nonbuilt", "formal", "duf"][r % 3], pd: q.d[i + 1] / 250, pc: q.d[i + 2] / 250 };
+    return { k: ["nonbuilt", "formal", "ids"][r % 3], pd: q.d[i + 1] / 250 };
   }
   // Click in detail view: popup with the class and probabilities of that cell in every year.
   map.on("click", async (e) => {
@@ -221,7 +220,7 @@
       const px = pixelAt(e.latlng, qs[i]);
       return `<tr${y === S.year ? ' style="font-weight:700"' : ""}><td>${y}</td><td>${px ? `<i style="background:${CAT[px.k][1]};border:1px solid #ccc"></i>${CAT[px.k][0]}` : "outside map"}</td><td>${px ? fmt(px.pd, 2) : ""}</td></tr>`;
     }).join("");
-    L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(`<div class="pop"><b>100 m cell</b>${dname ? ` in ${esc(dname)}` : ""}<table><tr style="color:#7a8692"><td>Year</td><td>Map class</td><td>p(deprived)</td></tr>${rows}</table></div>`).openOn(map);
+    L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(`<div class="pop"><b>100 m cell</b>${dname ? ` in ${esc(dname)}` : ""}<table><tr style="color:#7a8692"><td>Year</td><td>Map class</td><td>p(IDS)</td></tr>${rows}</table></div>`).openOn(map);
   });
   // point-in-polygon test (ray casting) for district names in the popup
   function inside(ll, g) {
@@ -234,12 +233,12 @@
     });
   }
   let cellLayer = null;
-  // Interpreter label -> category: code 9 no image, 3 core, 2 with DUF "Y" deprived, other 2 built, 1 non-built.
+  // Interpreter label -> category: code 9 no image, 3 IDS (narrow informal class), 2 with IDS "Y" IDS, other 2 built, 1 non-built.
   function labelCat(c, d) {
     if (c == null) return null;
     if (c === 9) return "noimg";
-    if (c === 3) return "core";
-    if (c === 2) return d === "Y" ? "duf" : "formal";
+    if (c === 3) return "ids";
+    if (c === 2) return d === "Y" ? "ids" : "formal";
     return "nonbuilt";
   }
   // category shown for a cell: the shared label, or "disagree"
@@ -269,26 +268,26 @@
 
   // ------------------------------------------------------------------ side panel
   let chart = null;
-  // Reliability note for the city: F1 of the DUF map against the labels, shown as 1 to 4 dots.
+  // Reliability note for the city: F1 of the IDS map against the labels, shown as 1 to 4 dots.
   function reliability() {
     const a = STATS.accuracy;
     let f1 = null;
-    if (a && a.kind === "transfer") f1 = a.duf["LOCO+LOC"];
-    if (a && a.kind === "accra") { const r = a.rows.find((x) => x.map === "Broad ensemble (map)"); f1 = YEARS.reduce((s, y) => s + r[y], 0) / YEARS.length; }
+    if (a && a.kind === "transfer") f1 = a.ids["LOCO+LOC"];
+    if (a && a.kind === "accra") { const r = a.rows.find((x) => x.map === "Ensemble (map)"); f1 = YEARS.reduce((s, y) => s + r[y], 0) / YEARS.length; }
     if (f1 == null) return `<div class="reliab"><div><b>Not checked against labels.</b> Treat these maps as a first look.</div></div>`;
     const n = f1 >= 0.75 ? 4 : f1 >= 0.65 ? 3 : f1 >= 0.5 ? 2 : 1;
     const word = ["", "weak", "fair", "good", "very good"][n];
-    return `<div class="reliab"><div><b>Deprived fabric map: ${word}</b> (F1 ${fmt(f1, 2)} against interpreter labels).<br><span class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span><br>Core informal map: ${CITY.id === "accra" ? "fair (F1 about 0.6)" : "indicative only, it overmaps outside Accra"}.</div></div>`;
+    return `<div class="reliab"><div><b>Map of informal and deprived settlements: ${word}</b> (F1 ${fmt(f1, 2)} against interpreter labels).<br><span class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span></div></div>`;
   }
   // city map areas in km2 for one year
   function cityTotals(y) {
     const A = STATS.map_area_km2[y];
-    return { b: A.built, d: A.duf, c: A.core };
+    return { b: A.built, d: A.ids };
   }
-  // the three headline numbers with change since 2017
+  // the two headline numbers with change since 2017
   function bigNumbers(t, t0) {
     const cell = (k, col, v, v0) => `<div><div class="k"><i style="background:${col}"></i>${k}</div><div class="v">${fmt(v, v >= 100 ? 0 : 1)}<small>km²</small></div><div class="d">${S.year === 2017 ? "&nbsp;" : `${sgn(v - v0, v >= 100 ? 0 : 1)} since 2017`}</div></div>`;
-    return `<div class="big">${cell("Built-up", C.built, t.b, t0.b)}${cell("Deprived", C.duf, t.d, t0.d)}${cell("Core", C.core, t.c, t0.c)}</div>`;
+    return `<div class="big">${cell("Built-up", C.built, t.b, t0.b)}${cell("Informal and deprived", C.ids, t.d, t0.d)}</div>`;
   }
   // districts sorted by the current measure, for the ranked list
   function ranked() {
@@ -313,7 +312,7 @@
       <h2>${esc(CITY.name)} <span class="badge ${cls}">${role}</span></h2>
       <div class="sub">${esc(CITY.country)} · ${CITY.n_units} ${esc(CITY.unit_name.toLowerCase())} · ${S.year}</div>
       ${bigNumbers(t, t0)}
-      <div class="sentence">In ${S.year}, about <b>${fmt(share, 0)}%</b> of built-up land in ${esc(CITY.name)} was deprived/unplanned fabric.${top ? ` The highest share was in <b>${esc(top.n)}</b> (${fmt(top.v, 0)}%).` : ""}</div>
+      <div class="sentence">In ${S.year}, about <b>${fmt(share, 0)}%</b> of built-up land in ${esc(CITY.name)} was in informal and deprived settlements.${top ? ` The highest share was in <b>${esc(top.n)}</b> (${fmt(top.v, 0)}%).` : ""}</div>
       <div class="sec"><span>${esc(m.short)} by ${esc(CITY.unit_name.toLowerCase())}</span><span class="pill">${S.year}</span></div>
       <input class="search" id="search" type="search" placeholder="Find a ${esc(singular(CITY.unit_name))}" value="${esc(S.q)}" aria-label="Find a district">
       <ul class="rank" id="rank">${shown.map((r, i) => `<li data-id="${r.id}" tabindex="0"><span class="n">${rows.indexOf(r) + 1}</span><span class="nm" title="${esc(r.name)}">${esc(shortName(r.name))}</span><span class="bar"><i style="width:${(100 * Math.abs(r.v)) / max}%;background:${m.signed ? (r.v < 0 ? RAMPS.div[1] : RAMPS.div[3]) : RAMPS[m.ramp][2]}"></i></span><span class="val">${m.signed ? sgn(r.v, m.dp) : fmt(r.v, m.dp)}${m.unit === "%" ? "%" : ""}</span></li>`).join("")}</ul>
@@ -323,7 +322,7 @@
       ${reliability()}
       ${sampleBlock()}
       <p class="note">${esc(CITY.note)}</p>`;
-    drawChart(YEARS.map((y) => STATS.map_area_km2[y].duf), YEARS.map((y) => STATS.map_area_km2[y].core));
+    drawChart(YEARS.map((y) => STATS.map_area_km2[y].ids));
     wireSide();
   }
   function singular(s) { const w = s.toLowerCase(); return w.endsWith("ies") ? w.slice(0, -3) + "y" : w.endsWith("s") ? w.slice(0, -1) : w; }
@@ -334,19 +333,18 @@
     if (CITY.id === "accra") {
       return `<div class="sec"><span>City-wide estimate from labelled sample</span></div><div class="est"><table>
         <tr><th>km²</th>${YEARS.map((y) => `<th>${y}</th>`).join("")}</tr>
-        <tr><td>Deprived</td>${YEARS.map((y) => `<td>${fmt(s.duf[y][0], 0)}<br><span class="ci">±${fmt(s.duf[y][1], 0)}</span></td>`).join("")}</tr>
-        <tr><td>Core</td>${YEARS.map((y) => `<td>${fmt(s.core[y][0], 0)}<br><span class="ci">±${fmt(s.core[y][1], 0)}</span></td>`).join("")}</tr></table>
+        <tr><td>IDS</td>${YEARS.map((y) => `<td>${fmt(s.ids[y][0], 0)}<br><span class="ci">±${fmt(s.ids[y][1], 0)}</span></td>`).join("")}</tr></table>
         <p class="note">The most reliable figures for reporting. ± is the 95% interval. Change 2017 to 2026 is within the uncertainty.</p></div>`;
     }
     const r = (k, n) => s[k] ? `<tr><td>${n}</td><td>${fmt(s[k]["2017"][0])} <span class="ci">±${fmt(s[k]["2017"][1])}</span></td><td>${fmt(s[k]["2026"][0])} <span class="ci">±${fmt(s[k]["2026"][1])}</span></td><td>${sgn(s[k].change[0])}</td></tr>` : "";
     return `<div class="sec"><span>City-wide estimate from labelled sample</span></div><div class="est"><table>
-      <tr><th>km²</th><th>2017</th><th>2026</th><th>Change</th></tr>${r("duf", "Deprived")}${r("core", "Core")}</table>
+      <tr><th>km²</th><th>2017</th><th>2026</th><th>Change</th></tr>${r("ids", "IDS")}</table>
       <p class="note">The most reliable figures for reporting. ± is the 95% interval.</p></div>`;
   }
   // Side panel for one district: its numbers and a chart over the four years.
   function renderDistrict(f) {
     const p = f.properties;
-    const t = { b: p[`b${S.year}`], d: p[`d${S.year}`], c: p[`c${S.year}`] }, t0 = { b: p.b2017, d: p.d2017, c: p.c2017 };
+    const t = { b: p[`b${S.year}`], d: p[`d${S.year}`] }, t0 = { b: p.b2017, d: p.d2017 };
     const share = t.b >= 0.3 ? (100 * t.d) / t.b : null;
     const ct = cityTotals(S.year), cshare = (100 * ct.d) / ct.b;
     const rs = DIST.features.map((g) => ({ id: g.properties.id, v: MEASURES.share.get(g.properties, S.year) })).filter((r) => r.v != null).sort((a, b) => b.v - a.v);
@@ -361,29 +359,28 @@
       <h2>${esc(p.name)}</h2>
       <div class="sub">${esc(singular(CITY.unit_name))[0].toUpperCase() + esc(singular(CITY.unit_name)).slice(1)} · ${fmt(p.area_km2, 0)} km² in the study area · ${S.year}</div>
       ${bigNumbers(t, t0)}
-      <div class="sentence">${share == null ? "Too little built-up land here for a reliable share." : `In ${S.year}, <b>${fmt(share, 0)}%</b> of built-up land here was deprived/unplanned fabric, ${cmp}. It ranks <b>${rank} of ${rs.length}</b> ${esc(CITY.unit_name.toLowerCase())} on this measure.`}</div>
+      <div class="sentence">${share == null ? "Too little built-up land here for a reliable share." : `In ${S.year}, <b>${fmt(share, 0)}%</b> of built-up land here was in informal and deprived settlements, ${cmp}. It ranks <b>${rank} of ${rs.length}</b> ${esc(CITY.unit_name.toLowerCase())} on this measure.`}</div>
       <div class="sec"><span>Trend in mapped area</span></div>
       <div class="chart"><canvas id="chart" aria-label="Line chart of mapped area by year"></canvas></div>
-      <div class="sec"><span>Share of built-up that is deprived</span></div>
+      <div class="sec"><span>Share of built-up in informal and deprived settlements</span></div>
       <div class="est"><table><tr><th></th>${YEARS.map((y) => `<th>${y}</th>`).join("")}</tr>
         <tr><td>${esc(shortName(p.name))}</td>${YEARS.map((y) => `<td>${fmt(MEASURES.share.get(p, y), 0)}%</td>`).join("")}</tr>
-        <tr><td>${esc(CITY.name)}</td>${YEARS.map((y) => `<td>${fmt((100 * STATS.map_area_km2[y].duf) / STATS.map_area_km2[y].built, 0)}%</td>`).join("")}</tr></table></div>
+        <tr><td>${esc(CITY.name)}</td>${YEARS.map((y) => `<td>${fmt((100 * STATS.map_area_km2[y].ids) / STATS.map_area_km2[y].built, 0)}%</td>`).join("")}</tr></table></div>
       <p class="note">District figures add up 100 m map cells. Year-to-year differences include model noise, so treat small changes with care.</p>
       <button class="more" data-go="city">Back to ${esc(CITY.name)}</button>`;
-    drawChart(YEARS.map((y) => p[`d${y}`]), YEARS.map((y) => p[`c${y}`]));
+    drawChart(YEARS.map((y) => p[`d${y}`]));
     wireSide();
   }
   function shortName(n) { return n.replace(/ (Metropolitan|Municipal) District$/, "").replace(/ District$/, "").replace(/ Municipal$/, "").replace(/ MC$/, ""); }
-  // line chart of built, DUF and core area per year for a district
-  function drawChart(d, c) {
+  // line chart of the IDS area per year (city or district)
+  function drawChart(d) {
     if (chart) chart.destroy();
     const el = $("#chart");
     if (!el) return;
     chart = new Chart(el, {
       type: "line",
       data: { labels: YEARS.map(String), datasets: [
-        { label: "Deprived/unplanned", data: d, borderColor: C.duf, backgroundColor: C.duf, borderWidth: 2.5, pointRadius: (x) => (YEARS[x.dataIndex] === S.year ? 6 : 3.5), tension: 0 },
-        { label: "Core informal", data: c, borderColor: C.core, backgroundColor: C.core, borderWidth: 2.5, pointRadius: (x) => (YEARS[x.dataIndex] === S.year ? 6 : 3.5), tension: 0 },
+        { label: "Informal and deprived settlements", data: d, borderColor: C.ids, backgroundColor: C.ids, borderWidth: 2.5, pointRadius: (x) => (YEARS[x.dataIndex] === S.year ? 6 : 3.5), tension: 0 },
       ] },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
@@ -442,7 +439,7 @@
     else map.fitBounds(distLayer.getBounds(), fitOpts());
     renderSide(); saveHash();
     // warm the cache for smooth playback
-    YEARS.forEach((y) => { new Image().src = `data/${id}/classes_${y}.png`; new Image().src = `data/${id}/core_${y}.png`; });
+    YEARS.forEach((y) => { new Image().src = `data/${id}/classes_${y}.png`; });
     loadQuery(id);
   }
   // map padding so features are not hidden under the side panels (smaller on phones)
@@ -469,8 +466,8 @@
     stopPlay();
     S.city = null; S.district = null; CITY = null;
     document.body.classList.add("home");
-    [distLayer, cellLayer, detail.cls, detail.core, detail.prob].forEach((l) => l && map.removeLayer(l));
-    distLayer = cellLayer = detail.cls = detail.core = detail.prob = null;
+    [distLayer, cellLayer, detail.cls, detail.prob].forEach((l) => l && map.removeLayer(l));
+    distLayer = cellLayer = detail.cls = detail.prob = null;
     if (homeLayer) homeLayer.addTo(map);
     const w = window.innerWidth;
     map.invalidateSize();
@@ -486,13 +483,13 @@
     const st = Object.fromEntries(META.cities.map((c, i) => [c.id, stats[i]]));
     $("#city-grid").innerHTML = groups.map(([role, title]) => `<div class="grp">${title}</div>` + META.cities.filter((c) => c.role === role).map((c) => {
       const a = st[c.id].map_area_km2["2026"];
-      return `<button class="city-btn" data-city="${c.id}"><b>${esc(c.name)}</b><span class="cc">${esc(c.country)} · ${c.n_units} ${esc(c.unit_name.toLowerCase())}</span><span class="num"><strong>${fmt((100 * a.duf) / a.built, 0)}%</strong><small>deprived, 2026</small></span></button>`;
+      return `<button class="city-btn" data-city="${c.id}"><b>${esc(c.name)}</b><span class="cc">${esc(c.country)} · ${c.n_units} ${esc(c.unit_name.toLowerCase())}</span><span class="num"><strong>${fmt((100 * a.ids) / a.built, 0)}%</strong><small>IDS, 2026</small></span></button>`;
     }).join("")).join("");
     $$(".city-btn").forEach((b) => b.addEventListener("click", () => openCity(b.dataset.city)));
     const col = { development: C.accent, test: "#2c5281", unlabelled: "#b07214" };
     homeLayer = L.layerGroup(META.cities.map((c) => {
       const a = st[c.id].map_area_km2["2026"];
-      const m = L.circleMarker(c.center, { pane: "top", radius: 6 + Math.sqrt(a.duf) * 0.9, color: "#fff", weight: 2, fillColor: col[c.role], fillOpacity: 0.9 });
+      const m = L.circleMarker(c.center, { pane: "top", radius: 6 + Math.sqrt(a.ids) * 0.9, color: "#fff", weight: 2, fillColor: col[c.role], fillOpacity: 0.9 });
       m.bindTooltip(c.name, { permanent: true, direction: "right", className: "city-label", offset: [8, 0] });
       m.on("click", () => openCity(c.id));
       return m;
@@ -545,7 +542,7 @@
 
   // ------------------------------------------------------------------ downloads
   // Download dialog. Locally (serve.py) the files are served from /download/; online (GitHub Pages)
-  // the links point to the zips attached to the GitHub release data-v1.0.
+  // the links point to the zips attached to the GitHub release named in downloads.json (data-v2.0).
   async function drawDownloads() {
     const el = $("#dl-list"), c = $("#dl-city").value;
     let D = null;
@@ -587,8 +584,8 @@
   async function districtCsv() {
     const c = $("#dl-city").value;
     const gj = await get(`data/${c}/districts.geojson`);
-    const cols = ["name", "area_km2"].concat(...YEARS.map((y) => [`b${y}`, `d${y}`, `c${y}`]));
-    const head = ["district", "area_km2"].concat(...YEARS.map((y) => [`built_km2_${y}`, `deprived_km2_${y}`, `core_informal_km2_${y}`]));
+    const cols = ["name", "area_km2"].concat(...YEARS.map((y) => [`b${y}`, `d${y}`]));
+    const head = ["district", "area_km2"].concat(...YEARS.map((y) => [`built_km2_${y}`, `ids_km2_${y}`]));
     const lines = [head.join(",")].concat(gj.features.map((f) => cols.map((k) => { const v = f.properties[k]; return typeof v === "string" ? `"${v.replace(/"/g, '""')}"` : v; }).join(",")));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
@@ -634,7 +631,7 @@
       $("#lc-toggle").setAttribute("aria-expanded", open);
     });
     $$(".view button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view === "pixels")));
-    [["cls", "#r-cls"], ["core", "#r-core"], ["prob", "#r-prob"]].forEach(([k, sel]) => {
+    [["cls", "#r-cls"], ["prob", "#r-prob"]].forEach(([k, sel]) => {
       $(sel).checked = S.rl[k];
       $(sel).addEventListener("change", (e) => { S.rl[k] = e.target.checked; syncDetail(); });
     });

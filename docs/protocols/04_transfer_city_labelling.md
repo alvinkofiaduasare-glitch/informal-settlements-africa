@@ -1,11 +1,11 @@
-# Visual validation protocol for transfer cities (one pass: class code + deprived-fabric yes/no)
+# Visual validation protocol for transfer cities (one pass: class code + IDS yes/no)
 
-This protocol is for the cities to which the Accra method is transferred (Kumasi first). It merges the Accra rules for round 2 (class codes) and round 3 (deprived/unplanned fabric, DUF) so that each cell is opened once.
+This protocol is for the cities to which the Accra method is transferred (Kumasi first). It merges the Accra rules for round 2 (class codes) and round 3 (informal and deprived settlements, IDS) so that each cell is opened once.
 
 You receive about 500 square cells of 100 m x 100 m per city, in random order, with the map's answer hidden. For each cell and each year (2017, 2020, 2023, 2026) record:
 
 1. `label_YYYY`: the class code (1, 2, 3 or 9), exactly as in Accra round 2.
-2. `duf_YYYY`: Y or N for high-density deprived/unplanned fabric, exactly as in Accra round 3.
+2. `ids_YYYY`: Y or N for informal and deprived settlements (IDS), exactly as in Accra round 3.
 3. `image_date_YYYY` (YYYY-MM-DD) and `confidence_YYYY` (1 unsure, 2 fairly sure, 3 sure).
 
 Work independently. Do not discuss individual cells with the other interpreter, and do not look at any project map.
@@ -18,7 +18,7 @@ Judge the whole 100 m square. A building is a roofed structure; shells, foundati
 
 **Code 2, formal/other built.** Three or more roofed buildings, and most of the roof area is planned or non-slum fabric: regular plots, set-backs, car access, consistent orientation. Includes estates, gridded neighbourhoods, apartments, commercial, industrial and institutional sites, dense compound houses on a regular street grid with car access, and low-density self-built houses on the fringe (add flag U).
 
-**Code 3, core informal.** Three or more roofed buildings, and more than half of the roof area meets at least 3 of these 5 criteria:
+**Code 3, informal (narrow visual definition; always IDS).** Three or more roofed buildings, and more than half of the roof area meets at least 3 of these 5 criteria:
 1. Small structures: most roofs under about 60 m2, or roofs merged into blocks that cannot be separated.
 2. Very high density: roofs touch or gaps under about 2 m, little open ground.
 3. Irregular layout: no consistent plot grid, mixed or organic orientation.
@@ -27,12 +27,12 @@ Judge the whole 100 m square. A building is a roofed structure; shells, foundati
 
 **Code 9.** No usable image within the date window, or cloud, haze or blur prevents a decision.
 
-## 2. Deprived/unplanned fabric (`duf_YYYY`)
+## 2. Informal and deprived settlements (`ids_YYYY`)
 
 - Code 1: write N. Code 3: write Y. Code 9: write -.
 - Code 2: answer Y or N using the rule below.
 
-Answer **Y** if DUF fabric makes up at least half of the built part of the cell, judged by at least 3 of these 5 indicators:
+Answer **Y** if built fabric of this kind makes up at least half of the built part of the cell, judged by at least 3 of these 5 indicators:
 
 | # | Indicator | TRUE when | FALSE when |
 |---|---|---|---|

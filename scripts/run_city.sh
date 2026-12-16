@@ -35,14 +35,14 @@ python "$P/harmonise_2026.py" >> "$W/feat.log" 2>&1
 for t in 2023 2017 2020 2025 2025q 2026q; do python "$P/stack10.py" $t; done >> "$W/feat.log" 2>&1
 python "$P/harmonise_10m.py" >> "$W/feat.log" 2>&1
 
-# 3) Zero-shot predictions with the Accra models: U-Net, XGBoost/ensemble DUF, core informal; then the interpreter pack.
+# 3) Zero-shot predictions with the Accra models: U-Net, XGBoost and their IDS ensemble; then the interpreter pack.
 python "$P/predict_unetgpu.py" "$UNET_DIR" "$W" "$W" 2017 2020 2023 2026h > "$W/unet.log" 2>&1
 python "$P/predict_transfer.py" > "$W/pred.log" 2>&1
-python "$P/predict_core_transfer.py" >> "$W/pred.log" 2>&1
+python "$P/predict_ids_transfer.py" >> "$W/pred.log" 2>&1
 python "$P/make_city_pack.py" > "$W/pack.log" 2>&1
 
 # 4) Copy the maps to the shared output folder and mark the city as done.
 mkdir -p "$MULTI/$C/maps"
-cp "$W"/core_informal_20*.tif "$W"/deprived_fabric_20*.tif "$W"/pred_xgb_20*.tif "$MULTI/$C/maps/"
-n=$(ls "$W"/core_informal_20*.tif | wc -l); [ "$n" -eq 4 ] || { echo "maps missing for $C"; exit 3; }
+cp "$W"/ids_20*.tif "$W"/pred_xgb_20*.tif "$MULTI/$C/maps/"
+n=$(ls "$W"/ids_20*.tif | wc -l); [ "$n" -eq 4 ] || { echo "maps missing for $C"; exit 3; }
 touch "$W/CITY_DONE"; echo "done: $C"

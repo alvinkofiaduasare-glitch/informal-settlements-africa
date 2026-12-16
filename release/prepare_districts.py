@@ -1,16 +1,15 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""District-level statistics for the web map: built-up, deprived/unplanned fabric (DUF) and core
-informal area per administrative unit and epoch, from the 100 m map products.
+"""District-level statistics for the web map: built-up area and area of informal and deprived
+settlements (IDS) per administrative unit and epoch, from the 100 m map products.
 
 Units come from Overture Maps divisions (get_districts.py). The second administrative level is used
 where it splits the city; Cape Town and Juba use named neighbourhoods instead.
 
 Stage: 18 (web map districts; step 2 of 2, after get_districts.py).
 Inputs:  {DATA_ROOT}/districts/<city>.parquet, the 100 m class maps of each city (Accra: deliverables_accra rasters;
-         other cities: pooled DUF, zero-shot DUF and core maps in {MULTI_DIR}/<city>/maps), {WEB_DATA}/cities.json.
-Outputs: {WEB_DATA}/<city>/districts.geojson (km2 per unit and epoch: b = built, d = DUF, z = zero-shot DUF,
-         c = core informal) and unit_name / n_units added to cities.json.
+         other cities: pooled IDS and zero-shot IDS maps in {MULTI_DIR}/<city>/maps), {WEB_DATA}/cities.json.
+Outputs: {WEB_DATA}/<city>/districts.geojson (km2 per unit and epoch: b = built, d = IDS, z = zero-shot IDS) and unit_name / n_units added to cities.json.
 Run:     python release/prepare_districts.py
 """
 
@@ -38,14 +37,14 @@ UNIT_NAME = {
 }
 
 
-# File patterns of the class maps per city. "d" = DUF map shown in the atlas (pooled 6-city model outside Accra),
-# "z" = zero-shot DUF, "c" = core informal.
+# File patterns of the class maps per city. "d" = IDS map shown in the atlas (pooled 6-city model outside Accra),
+# "z" = zero-shot IDS.
 def maps(city):
     if city == "accra":
         b = f"{OUT_DIR}/deliverables_accra/01_rasters"
-        return {"d": f"{b}/deprived_fabric_{{e}}.tif", "c": f"{b}/core_informal_{{e}}.tif"}
+        return {"d": f"{b}/ids_{{e}}.tif"}
     b = f"{MULTI_DIR}/{city}/maps"
-    return {"d": f"{b}/duf_pooled_{{e}}.tif", "z": f"{b}/deprived_fabric_{{e}}.tif", "c": f"{b}/core_informal_{{e}}.tif"}
+    return {"d": f"{b}/ids_pooled_{{e}}.tif", "z": f"{b}/ids_{{e}}.tif"}
 
 
 # Read the last band (the class band) of a map with its grid.
@@ -73,18 +72,15 @@ for C in meta["cities"]:
     rows = {i: {} for i in range(len(g) + 1)}
     for e in EPOCHS:
         d, *_ = cls(src["d"].format(e=e))
-        c, *_ = cls(src["c"].format(e=e))
         z = cls(src["z"].format(e=e))[0] if "z" in src else None
         n = len(g) + 1
         # Sum cells per district; each 100 m cell is 0.01 km2, hence / 100.
         built = np.bincount(idx.ravel(), weights=((d == 1) | (d == 2)).ravel(), minlength=n) / 100
-        duf = np.bincount(idx.ravel(), weights=(d == 2).ravel(), minlength=n) / 100
-        core = np.bincount(idx.ravel(), weights=(c == 2).ravel(), minlength=n) / 100
+        ids = np.bincount(idx.ravel(), weights=(d == 2).ravel(), minlength=n) / 100
         dz = np.bincount(idx.ravel(), weights=(z == 2).ravel(), minlength=n) / 100 if z is not None else None
         for i in range(n):
             rows[i][f"b{e}"] = round(float(built[i]), 2)
-            rows[i][f"d{e}"] = round(float(duf[i]), 2)
-            rows[i][f"c{e}"] = round(float(core[i]), 2)
+            rows[i][f"d{e}"] = round(float(ids[i]), 2)
             if dz is not None:
                 rows[i][f"z{e}"] = round(float(dz[i]), 2)
     for k in rows[1]:

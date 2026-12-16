@@ -132,7 +132,7 @@
    "country": "Tanzania",
    "role": "test",
    "region": "East Africa",
-   "note": "Labelled test city, 500 cells. Zero-shot maps undercount deprived fabric here.",
+   "note": "Labelled test city, 500 cells. Zero-shot maps undercount informal and deprived settlements here.",
    "bounds": [
     [
      -7.012701632803607,

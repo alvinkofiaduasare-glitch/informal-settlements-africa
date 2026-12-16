@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-# Stage: 19 (seminar slides): example image chips for the four classes.
+# Stage: 19 (seminar slides): example image chips for the three classes.
 # Run from presentation/: python chips.py   (needs deck/example_candidates.csv with cell_id, x, y)
 # For each picked validation cell it writes deck/img/s2_<class>_<cell>.png (700 m Sentinel-2 2025 true-colour chip)
 # and deck/img/fp_<class>_<cell>.png (400 m view of Google Open Buildings footprints). The white square is the
@@ -24,10 +24,9 @@ g = pd.read_csv("deck/example_candidates.csv").set_index("cell_id")
 picks = {
     "non-built": ["V0008", "V0012"],
     "formal": ["W0445", "V0906"],
-    "duf": ["W0473", "W0197"],
-    "core": ["W0248", "W0070"],
+    "ids": ["W0473", "W0197", "W0248", "W0070"],
 }
-col = {"non-built": "#7FA36B", "formal": "#6E8CA8", "duf": "#E0A030", "core": "#C4472B"}  # footprint colour per class
+col = {"non-built": "#7FA36B", "formal": "#6E8CA8", "ids": "#E0A030"}  # footprint colour per class
 r = rasterio.open(f"{DATA_ROOT}/s2/annual_2025.tif")
 # global stretch from a central sample
 W = from_bounds(-30000, 700000, -10000, 720000, r.transform)

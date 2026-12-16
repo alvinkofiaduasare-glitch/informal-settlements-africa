@@ -4,7 +4,7 @@
 data, tables, protocols, figures, code.
 
 Stage: 17 (deliverables: the Accra data package handed to users).
-Inputs:  final maps in {OUT_DIR}/maps and {WORK_ROOT} (core, DUF, XGBoost, U-Net), silver reference, context layers,
+Inputs:  final maps in {OUT_DIR}/maps and {WORK_ROOT} (IDS ensemble, XGBoost, U-Net), silver reference, context layers,
          districts, anchors, the interpreter labels of all three validation rounds, tables, protocols, figures.
 Outputs: {OUT_DIR}/deliverables_accra/ with 01_rasters, 02_vectors (GeoPackage + shapefiles), 03_validation,
          04_tables, 05_protocols, 06_figures, 07_code.
@@ -31,7 +31,7 @@ for d in [
 EP = [2017, 2020, 2023, 2026]
 X0, Y1 = -56000, 748900  # west and north edge of the Accra grid (EPSG:6933, metres)
 # Every output raster copies the grid and georeferencing of an existing 100 m map.
-with rasterio.open(P + "maps/broad_fabric_2023.tif") as r:
+with rasterio.open(P + "maps/ids_2023.tif") as r:
     prof = r.profile
     T = r.transform
 prof.update(compress="deflate", predictor=3, tiled=True, blockxsize=256, blockysize=256)
@@ -56,28 +56,18 @@ UF = {  # U-Net probability files per epoch (2026 = the harmonised CPU-predicted
     2026: "unetgpu_cpu/pred_unetgpu_2026h",
 }
 vec = {}  # polygons per layer, filled in the loop and saved as vectors below
-# For each epoch: core informal, DUF, XGBoost and U-Net rasters, then polygons.
+# For each epoch: IDS (ensemble), XGBoost and U-Net rasters, then polygons.
 for e in EP:
-    with rasterio.open(f"{WORK_ROOT}/strict_final_{e}.tif") as r:
-        S = r.read()
-    wr(
-        f"core_informal_{e}.tif",
-        S,
-        [
-            "p_core_informal",
-            "class: 0 non-built, 1 formal/other built, 2 core informal",
-        ],
-    )
-    with rasterio.open(P + f"maps/broad_fabric_{e}.tif") as r:
+    with rasterio.open(P + f"maps/ids_{e}.tif") as r:
         B = r.read()
     wr(
-        f"deprived_fabric_{e}.tif",
+        f"ids_{e}.tif",
         B,
         [
             "p_non_built",
             "p_formal_other_built",
-            "p_deprived_unplanned_fabric",
-            "class: 0 non-built, 1 formal/other built, 2 deprived/unplanned fabric",
+            "p_ids",
+            "class: 0 non-built, 1 formal/other built, 2 informal and deprived settlements",
         ],
     )
     with rasterio.open(P + f"maps/pred_s2-s1_pooled_XGB_{e}.tif") as r:
@@ -89,8 +79,8 @@ for e in EP:
         [
             "p_non_built",
             "p_formal_other_built",
-            "p_deprived_unplanned_fabric",
-            "sd_p_deprived_5fold",
+            "p_ids",
+            "sd_p_ids_5fold",
             "normalised_entropy",
             "class",
         ],
@@ -106,12 +96,11 @@ for e in EP:
                 + np.where(np.isfinite(Uu[0]), 0, np.nan)[None],
             ]
         ),
-        ["p_non_built", "p_formal_other_built", "p_deprived_unplanned_fabric", "class"],
+        ["p_non_built", "p_formal_other_built", "p_ids", "class"],
     )
     # Turn class-2 cells of each layer into polygons (8-connected) with their area in hectares.
     for nm, cls in [
-        ("core_informal", S[1]),
-        ("deprived_fabric", B[3]),
+        ("ids", B[3]),
         ("built_up", np.where(np.isfinite(B[3]), (B[3] >= 1) * 2, np.nan)),
     ]:
         m = (cls == 2).astype("uint8")
@@ -199,24 +188,24 @@ for rnd, d in [(1, "validation"), (2, "validation_round2")]:
         ],
         on="cell_id",
     )
-    # Add each interpreter's class label and image date per epoch, then their DUF yes/no answer (round 3).
+    # Add each interpreter's class label and image date per epoch, then their IDS yes/no answer (round 3).
     for i in ["KO", "YB"]:
         L = pd.read_csv(U1 + f"{d}/validation_labels_{i}.csv").set_index("cell_id")
         for e in EP:
             g[f"{i}_{e}"] = L.loc[g.cell_id, f"label_{e}"].values
             g[f"{i}_dt{e}"] = L.loc[g.cell_id, f"image_date_{e}"].astype(str).values
         D = pd.read_csv(
-            P + f"validation_broad/returned/broad_labels_{i}.csv",
+            P + f"validation_ids/returned/ids_labels_{i}.csv",
             keep_default_na=False,
             dtype=str,
         ).set_index("cell_id")
         for e in EP:
-            g[f"{i}_duf{e}"] = D.loc[g.cell_id, f"duf_{e}"].values
+            g[f"{i}_ids{e}"] = D.loc[g.cell_id, ids_col(D, e)].values
     g["round"] = rnd
     g["design"] = (
         "stratified by 2023 OOF XGBoost map"
         if rnd == 1
-        else "stratified by strict map and 2017-26 change"
+        else "stratified by a narrow-informal map and 2017-26 change"
     )
     rows.append(g.to_crs(6933))
 # Merge rounds 1 and 2 and give the sampling-design columns clear names.
@@ -245,8 +234,8 @@ for s, t in [
     ("validation/VALIDATION_PROTOCOL.docx", "protocol_round1.docx"),
     ("validation_round2/VALIDATION_PROTOCOL.docx", "protocol_round2.docx"),
     (
-        "validation_broad/BROAD_LAYER_PROTOCOL.docx",
-        "protocol_round3_deprived_fabric.docx",
+        "validation_ids/IDS_PROTOCOL.docx",
+        "protocol_round3_ids.docx",
     ),
 ]:
     shutil.copy(P + s, O + "05_protocols/" + t)

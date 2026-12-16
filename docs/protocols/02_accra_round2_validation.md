@@ -2,7 +2,7 @@
 
 **Purpose.** This pack gives the independent reference labels needed to report gold-standard accuracy and bias-adjusted (Olofsson) area estimates for the Accra maps for 2017, 2020, 2023 and 2026. The current accuracies are measured against a model-derived "silver" reference. Your labels replace that reference.
 
-**What is new in round 2.** There are 730 new cells (IDs W0001–W0730), none of them from round 1. They are sampled to test the new strict informal layer and, above all, **change between 2017 and 2026**, so more cells sit where the maps show informal areas appearing or disappearing. The classes and rules are the same as round 1, with one clarification taken from how you both labelled round 1 (see Code 2). As in round 1, it is best if **both interpreters label every cell**.
+**What is new in round 2.** There are 730 new cells (IDs W0001–W0730), none of them from round 1. They are sampled to test the informal class mapped after round 1 and, above all, **change between 2017 and 2026**, so more cells sit where the maps show informal areas appearing or disappearing. The classes and rules are the same as round 1, with one clarification taken from how you both labelled round 1 (see Code 2). As in round 1, it is best if **both interpreters label every cell**.
 
 **What you label.** There are 730 square cells, each 100 m × 100 m, drawn from Greater Accra by stratified random sampling. For each cell, assign one class for each of the four years.
 

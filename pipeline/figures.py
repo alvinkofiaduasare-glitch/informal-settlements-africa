@@ -3,7 +3,7 @@
 """Report figures.
 
 Stage: 17 (report figures for Accra).
-Usage:   python pipeline/figures.py <map prefix>   e.g. strict_final, so maps are read from {WORK_ROOT}/<prefix>_<year>.tif
+Usage:   python pipeline/figures.py <map prefix>   e.g. ids, so maps are read from {WORK_ROOT}/<prefix>_<year>.tif
 Inputs:  the maps (band 6 = class, band 3 = probability, band 4 = ensemble SD), districts.gpkg, anchors.gpkg,
          reference maps, the 2023 Sentinel-2 geomedian.
 Outputs: {WORK_ROOT}/fig/maps_epochs.png, change_2017_2026.png, prob_uncert_2023.png, reference_2023.png, zoom_central.png

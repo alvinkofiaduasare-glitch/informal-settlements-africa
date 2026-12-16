@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Leave-one-city-out (LOCO) and few-shot adaptation for the two layers (DUF, core) using the interpreter labels.
+"""Leave-one-city-out (LOCO) and few-shot adaptation for informal and deprived settlements (IDS) using the interpreter labels.
 Features: Sentinel-2 + Sentinel-1 cell features + Accra zero-shot XGB/U-Net probabilities (stacking).
 Training labels: consensus cells (both interpreters agree). Test: consensus cells of the held-out city, design-based
 (Stehman) estimator with weights N_h/n_h, identical to score_transfer.py, so arms are comparable to zero-shot.
@@ -13,7 +13,7 @@ A cell keeps all its epochs in one fold. Threshold: chosen on inner OOF predicti
 (maximising design-weighted F1, each city's weights normalised to sum 1).
 
 Stage: 16 (helper). The data loading and model functions of transfer_adapt.py as an importable module,
-used by pooled_duf.py. Importing it builds the table D of all labelled cells.
+used by pooled_ids.py. Importing it builds the table D of all labelled cells.
 """
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
@@ -23,7 +23,7 @@ UP = f"{LABELS_DIR}/multicity"  # returned label sheets
 PF = f"{MULTI_DIR}"
 CITIES = ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
 EP = [2017, 2020, 2023, 2026]
-# Build one table of all labelled cells of the six cities, with consensus targets for DUF and core.
+# Build one table of all labelled cells of the six cities, with the consensus IDS target.
 D = []
 for c in CITIES:
     F = pd.read_parquet(f"{WORK_ROOT}/transfer/feat_{c}.parquet")
@@ -37,14 +37,11 @@ for c in CITIES:
         f = F[F.epoch == e].copy()
         ids = f.cell_id.values
         lab = {i: L[i].loc[ids, f"label_{e}"].values for i in L}
-        du = {i: L[i].loc[ids, f"duf_{e}"].values for i in L}
+        du = {i: L[i].loc[ids, ids_col(L[i], e)].values for i in L}
         ok = np.isin(lab["KO"], ["1", "2", "3"]) & np.isin(lab["YB"], ["1", "2", "3"])  # both interpreters gave a usable code (1-3)
-        dK = (du["KO"] == "Y") | (lab["KO"] == "3")  # DUF yes for KO (core informal always counts as DUF)
+        dK = (du["KO"] == "Y") | (lab["KO"] == "3")  # IDS yes for KO (code 3, the narrow informal class, always counts as IDS)
         dY = (du["YB"] == "Y") | (lab["YB"] == "3")
-        f["y_duf"] = np.where(ok & (dK == dY), dK.astype(float), np.nan)  # target = DUF where both agree, missing where they disagree
-        cK = lab["KO"] == "3"
-        cY = lab["YB"] == "3"
-        f["y_core"] = np.where(ok & (cK == cY), cK.astype(float), np.nan)  # target = core informal where both agree
+        f["y_ids"] = np.where(ok & (dK == dY), dK.astype(float), np.nan)  # target = IDS where both agree, missing where they disagree
         D.append(f)
 D = pd.concat(D, ignore_index=True)
 D["block"] = D.city + "_" + (D.row // 32).astype(str) + "_" + (D.col // 32).astype(str)  # 3.2 km spatial block, named by city so blocks never span two cities

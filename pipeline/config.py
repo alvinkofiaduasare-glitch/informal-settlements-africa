@@ -52,3 +52,12 @@ WEB_DATA = _env(
 # Create the three main folders on first use so that no script fails on a missing folder.
 for _d in (DATA_ROOT, WORK_ROOT, OUT_DIR):
     os.makedirs(_d, exist_ok=True)
+
+
+def ids_col(df, epoch):
+    """Name of the IDS yes/no column for an epoch in a label table.
+
+    Released label tables use ids_<year>; label sheets returned before the renaming use duf_<year>
+    (the earlier name of the same yes/no question), so both are accepted.
+    """
+    return f"ids_{epoch}" if f"ids_{epoch}" in df.columns else "duf" + f"_{epoch}"
