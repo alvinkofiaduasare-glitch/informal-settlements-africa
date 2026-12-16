@@ -7,6 +7,7 @@
  */
 (() => {
   "use strict";
+  const V = "?v=2.0";  // data version: bump it when data files change so browsers do not mix cached old files with new ones
 
   // ------------------------------------------------------------------ constants
   const C = { ids: "#D9962B", built: "#3F6FA8", ink: "#18232e", ink3: "#7a8692", grid: "#edf0f3", accent: "#0f7f74" };  // colours of the map classes and the interface
@@ -43,7 +44,7 @@
   let META, YEARS = [2017, 2020, 2023, 2026], CITY = null, STATS = null, DIST = null;
   const cache = {};
   // fetch JSON once and keep it in memory
-  const get = (url) => (cache[url] = cache[url] || fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }));
+  const get = (url) => (cache[url] = cache[url] || fetch(url + V).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }));
 
   // ------------------------------------------------------------------ map
   // Leaflet map, with panes that fix the drawing order of outline, 100 m detail, districts and markers
@@ -176,7 +177,7 @@
     $$(".view button").forEach((b) => b.setAttribute("aria-checked", (b.dataset.view === "pixels") === S.detail));
     if (S.detail && CITY) {
       ["prob", "cls"].forEach((k) => {
-        if (S.rl[k]) detail[k] = L.imageOverlay(`data/${CITY.id}/${RFILE[k]}_${S.year}.png`, CITY.bounds, { pane: "detail", className: "pix", opacity: S.rop }).addTo(map);
+        if (S.rl[k]) detail[k] = L.imageOverlay(`data/${CITY.id}/${RFILE[k]}_${S.year}.png${V}`, CITY.bounds, { pane: "detail", className: "pix", opacity: S.rop }).addTo(map);
       });
     }
   }
@@ -195,7 +196,7 @@
       const im = new Image();
       im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); res({ w: im.width, h: im.height, d: x.getImageData(0, 0, im.width, im.height).data }); };
       im.onerror = () => res(null);
-      im.src = `data/${city}/query_${y}.png`;
+      im.src = `data/${city}/query_${y}.png${V}`;
     }))));
   }
   // Value of the 100 m cell under a map position: class and P(IDS), stored as 0-250 in G.
@@ -439,7 +440,7 @@
     else map.fitBounds(distLayer.getBounds(), fitOpts());
     renderSide(); saveHash();
     // warm the cache for smooth playback
-    YEARS.forEach((y) => { new Image().src = `data/${id}/classes_${y}.png`; });
+    YEARS.forEach((y) => { new Image().src = `data/${id}/classes_${y}.png${V}`; });
     loadQuery(id);
   }
   // map padding so features are not hidden under the side panels (smaller on phones)
