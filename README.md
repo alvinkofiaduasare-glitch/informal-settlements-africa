@@ -7,7 +7,7 @@ Interactive atlas: https://alvinkofiaduasare-glitch.github.io/informal-settlemen
 
 This repository holds the code for a methods study. The study asks one question: which open-data method can estimate the extent of informal settlements in African cities, and how they change, from the start of the Sentinel era (2017) to 2026?
 
-Accra is the development site. The methods were then tested in six cities with blind interpreter labels (Kumasi, Lagos, Nairobi, Dar es Salaam, Cape Town and Juba). Kano, Tamale and Monrovia were mapped without labels.
+Accra is the development site. The methods were then tested in nine cities with blind interpreter labels: Kumasi, Lagos, Nairobi, Dar es Salaam, Cape Town and Juba, then Kano, Tamale and Monrovia.
 
 The repository covers the whole chain: data download, feature building, a silver reference from building morphology, machine-learning and deep-learning models, design-based accuracy assessment, transfer to new cities, the public data release, an interactive web map and the figures for the seminar deck.
 
@@ -15,7 +15,7 @@ The repository covers the whole chain: data download, feature building, a silver
 
 - **The mappable target is informal and deprived settlements (IDS).** IDS is built-up land with the physical form of informal and deprived neighbourhoods: dense roofs with narrow gaps, no car access, no planned layout, small low-rise buildings and little open space (at least three of five indicators). Classic informal settlements are part of IDS. The models reach about 80% of the agreement between two interpreters on this target, while a narrow visual definition of informal settlement could not be mapped reliably at 10 m.
 - **Pattern travels, spectra stay home.** A ResNet-34 U-Net, which learns spatial pattern from 10 m imagery, transferred from Accra to other regions. An XGBoost model on spectral features did well in West Africa but failed in East and Southern Africa.
-- **A few hundred local labels are enough to adapt.** Stacking the Accra models with local labels from about 500 cells lifted IDS F1 to 0.54 to 0.78 in the six test cities.
+- **A few hundred local labels are enough to adapt.** Stacking the Accra models with local labels from about 500 cells lifted IDS F1 to between 0.53 and 0.91 in the nine test cities.
 - **Change comes from the sample, not the map.** Differencing maps from separate epochs overstates change. Area and change are reported from paired sample labels with confidence intervals.
 
 ## Repository layout

@@ -70,7 +70,7 @@ CITIES = {
         country="Tanzania",
         role="test",
         region="East Africa",
-        note="Labelled test city, 500 cells. Zero-shot maps undercount IDS here.",
+        note="Labelled test city, 500 cells. Zero-shot maps undercount informal and deprived settlements here.",
     ),
     "capetown": dict(
         name="Cape Town",
@@ -89,26 +89,26 @@ CITIES = {
     "kano": dict(
         name="Kano",
         country="Nigeria",
-        role="unlabelled",
+        role="test",
         region="West Africa",
-        note="Mapped but not labelled. Maps are unvalidated.",
+        note="Labelled test city, 500 cells. Sahelian city with walled compound housing.",
     ),
     "tamale": dict(
         name="Tamale",
         country="Ghana",
-        role="unlabelled",
+        role="test",
         region="West Africa",
-        note="Data-poor city, mapped but not labelled. Maps are unvalidated.",
+        note="Labelled data-poor test city, 450 cells. The two interpreters disagreed most here on IDS.",
     ),
     "monrovia": dict(
         name="Monrovia",
         country="Liberia",
-        role="unlabelled",
+        role="test",
         region="West Africa",
-        note="Data-poor city, mapped but not labelled. Weak building data. Maps are unvalidated.",
+        note="Labelled data-poor test city, 500 cells. Weak building data.",
     ),
 }
-LABELLED = ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
+LABELLED = ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba", "kano", "tamale", "monrovia"]
 
 # RGBA colours for the overlays (validated categorical palette)
 C_BUILT = (63, 111, 168, 255)  # formal / other built
@@ -116,7 +116,7 @@ C_IDS = (217, 150, 43, 255)  # informal and deprived settlements
 RAMP = [(253, 240, 213), (245, 196, 120), (217, 150, 43), (160, 90, 20), (95, 45, 10)]
 
 
-# Map files per city: "ids" is the map shown (pooled 6-city model outside Accra), "ids_zs" the zero-shot map.
+# Map files per city: "ids" is the map shown (pooled 9-city model outside Accra), "ids_zs" the zero-shot map.
 def sources(city):
     if city == "accra":
         base = f"{OUT_DIR}/deliverables_accra/01_rasters"

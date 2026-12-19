@@ -21,7 +21,7 @@ keywords:
   - Africa
 abstract: >-
   Code for a methods study that tests which open-data method can map informal settlements
-  across African cities from 2017 to 2026. Accra is the development site and six labelled
+  across African cities from 2017 to 2026. Accra is the development site and nine labelled
   cities are the transfer test. Includes data download, feature building, a morphology-based
   silver reference, XGBoost and U-Net models, design-based accuracy assessment, transfer
   experiments, a data release builder and an interactive web map.

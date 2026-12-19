@@ -11,7 +11,7 @@ Inputs:  per city: the key (analyst_only), the two returned label sheets in {LAB
          and the zero-shot maps in {WORK_ROOT}/<city>/.
 Outputs: {MULTI_DIR}/transfer_scores_zero_shot.csv (UA, PA, F1, OA, areas per city, epoch, reference and map)
          and {MULTI_DIR}/interpreter_agreement.csv.
-Run:     python pipeline/score_transfer.py [cities]   (default: the six labelled cities)
+Run:     python pipeline/score_transfer.py [cities]   (default: the nine labelled cities)
 """
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
@@ -21,7 +21,7 @@ from sklearn.metrics import cohen_kappa_score
 UP = f"{LABELS_DIR}/multicity"  # returned label sheets
 PF = f"{MULTI_DIR}"
 WK = f"{WORK_ROOT}"
-CITIES = sys.argv[1:] or ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
+CITIES = sys.argv[1:] or ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba", "kano", "tamale", "monrovia"]
 EP = [2017, 2020, 2023, 2026]
 UT = {2017: "2017", 2020: "2020", 2023: "2023", 2026: "2026h"}
 rng = np.random.default_rng(2026)

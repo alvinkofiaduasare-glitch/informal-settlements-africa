@@ -4,7 +4,7 @@
 
 Stage: 18 (data release, step 1; then add_ancillary.py and prepare_webmap_data.py).
 Inputs:  per city: harmonised 100 m Sentinel-2 features and Sentinel-1 statistics, the map products (Accra from
-         deliverables_accra, other cities from {MULTI_DIR}/<city>/maps), the validation cells and, for the six
+         deliverables_accra, other cities from {MULTI_DIR}/<city>/maps), the validation cells and, for the nine
          labelled cities, both interpreters' labels.
 Outputs: {RELEASE_DIR}/<city>/ imagery/, maps/, vectors/ (GeoPackage + shapefiles), validation/
 Run:     python release/build_release.py
@@ -21,7 +21,7 @@ from shapely.geometry import shape, box
 
 OUT = f"{RELEASE_DIR}"
 UP = f"{LABELS_DIR}/multicity"  # returned interpreter labels of the transfer cities
-LABELLED = {"kumasi", "lagos", "nairobi", "dar", "capetown", "juba"}  # cities whose labels were returned and are published
+LABELLED = {"kumasi", "lagos", "nairobi", "dar", "capetown", "juba", "kano", "tamale", "monrovia"}  # cities whose labels were returned and are published
 CITIES = [
     "accra",
     "kumasi",
@@ -180,7 +180,7 @@ for c in CITIES:
                 continue
             stem, e = f[:-9], f[-8:-4]
             copy_tif(f"{base}/{f}", f"{od}/maps/{ren.get(stem, stem)}_{e}.tif")
-        ids = lambda e: f"{base}/ids_pooled_{e}.tif"  # outside Accra the vectors come from the pooled 6-city IDS map
+        ids = lambda e: f"{base}/ids_pooled_{e}.tif"  # outside Accra the vectors come from the pooled 9-city IDS map
     # 3 vectors
     vd = f"{od}/vectors"
     os.makedirs(vd, exist_ok=True)
@@ -234,6 +234,7 @@ for c in CITIES:
                 L = pd.read_csv(p)
                 # Sheets returned before the renaming call the IDS answer duf_<year>; publish it as ids_<year>.
                 L = L.rename(columns={k: "ids_" + k[4:] for k in L.columns if k.startswith("duf_")})
+                L["interpreter"] = who  # publish initials only, never the interpreters' names
                 L.to_csv(f"{vdir}/{c}_labels_{who}.csv", index=False)
                 keep = [
                     k

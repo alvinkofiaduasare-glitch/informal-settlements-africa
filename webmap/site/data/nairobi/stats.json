@@ -1,1 +1,56 @@
-{"map_area_km2":{"2017":{"built":626.0,"ids":58.8,"ids_zero_shot":47.8},"2020":{"built":752.7,"ids":72.0,"ids_zero_shot":57.1},"2023":{"built":865.3,"ids":63.1,"ids_zero_shot":59.4},"2026":{"built":946.5,"ids":71.4,"ids_zero_shot":70.4}},"accuracy":{"kind":"transfer","ids":{"ZS":0.59,"LOCO":0.53,"LOCAL":0.6,"LOCO+LOC":0.58,"LC_25":0.52,"LC_50":0.55,"LC_100":0.56,"LC_200":0.57},"note":"F1 against consensus labels, mean of epochs and repeats."},"sample_area_km2":{"ids":{"2017":[27.4,4.7],"2026":[27.0,4.7],"change":[-0.4,-1.2,0.0]},"note":"Sample estimates from consensus labels, 95% CI half-width."}}
+{
+ "map_area_km2": {
+  "2017": {
+   "built": 626.0,
+   "ids": 54.2,
+   "ids_zero_shot": 47.8
+  },
+  "2020": {
+   "built": 752.7,
+   "ids": 63.9,
+   "ids_zero_shot": 57.1
+  },
+  "2023": {
+   "built": 865.2,
+   "ids": 55.4,
+   "ids_zero_shot": 59.4
+  },
+  "2026": {
+   "built": 946.5,
+   "ids": 59.8,
+   "ids_zero_shot": 70.4
+  }
+ },
+ "accuracy": {
+  "kind": "transfer",
+  "ids": {
+   "ZS": 0.59,
+   "LOCO": 0.54,
+   "LOCAL": 0.6,
+   "LOCO+LOC": 0.55,
+   "LC_25": 0.55,
+   "LC_50": 0.54,
+   "LC_100": 0.53,
+   "LC_200": 0.54
+  },
+  "note": "F1 against consensus labels, mean of epochs and repeats."
+ },
+ "sample_area_km2": {
+  "ids": {
+   "2017": [
+    27.4,
+    4.7
+   ],
+   "2026": [
+    27.0,
+    4.7
+   ],
+   "change": [
+    -0.4,
+    -1.2,
+    0.0
+   ]
+  },
+  "note": "Sample estimates from consensus labels, 95% CI half-width."
+ }
+}

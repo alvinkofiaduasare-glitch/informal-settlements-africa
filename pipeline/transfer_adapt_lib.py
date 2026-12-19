@@ -21,9 +21,9 @@ import numpy as np, pandas as pd, xgboost as xgb, json, sys
 
 UP = f"{LABELS_DIR}/multicity"  # returned label sheets
 PF = f"{MULTI_DIR}"
-CITIES = ["kumasi", "lagos", "nairobi", "dar", "capetown", "juba"]
+CITIES = os.environ.get("ISA_CITIES", "kumasi,lagos,nairobi,dar,capetown,juba,kano,tamale,monrovia").split(",")
 EP = [2017, 2020, 2023, 2026]
-# Build one table of all labelled cells of the six cities, with the consensus IDS target.
+# Build one table of all labelled cells of the labelled cities (all nine by default; ISA_CITIES picks a subset), with the consensus IDS target.
 D = []
 for c in CITIES:
     F = pd.read_parquet(f"{WORK_ROOT}/transfer/feat_{c}.parquet")
@@ -73,7 +73,7 @@ def fit(tr, ycol, seed=0):
         colsample_bytree=0.7,
         min_child_weight=2,
         tree_method="hist",
-        n_jobs=4,
+        n_jobs=int(os.environ.get('ISA_NJOBS', 4)),
         random_state=seed,
         verbosity=0,
     )

@@ -1,23 +1,23 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
 """Pooled multi-city IDS model: stacking XGBoost (S2 + S1 features + Accra zero-shot XGB/U-Net probabilities) trained
-on the consensus interpreter labels of the six labelled transfer cities (4 epochs each). Threshold from 5-fold
+on the consensus interpreter labels of the nine labelled transfer cities (4 epochs each). Threshold from 5-fold
 spatial-block OOF predictions (design-weighted F1, cities weighted equally). Saves the model and, with `map`,
 writes IDS maps for every city (ids_pooled_{e}.tif: p_ids, class 0 non-built / 1 built not IDS / 2 IDS).
 
-Stage: 17 (the pooled 6-city informal and deprived settlements model, the recommended transfer model).
+Stage: 17 (the pooled 9-city informal and deprived settlements model, the recommended transfer model).
 Usage:   python pipeline/pooled_ids.py train          (once, from all labelled cities)
          CITY=<city> python pipeline/pooled_ids.py map   (for each city to map)
-Inputs:  train: transfer_adapt_lib.D (labelled cells of the six cities); map: the city's features,
+Inputs:  train: transfer_adapt_lib.D (labelled cells of the nine cities); map: the city's features,
          zero-shot XGBoost and U-Net probabilities and ids_<year>.tif (for the built-up mask).
-Outputs: {WORK_ROOT}/models/ids_pooled_6city.joblib, {MULTI_DIR}/ids_pooled_6city_info.json,
+Outputs: {WORK_ROOT}/models/ids_pooled_9city.joblib, {MULTI_DIR}/ids_pooled_9city_info.json,
          and per city {WORK}/ids_pooled_<year>.tif (band 1 p_ids_pooled, band 2 class).
 """
 
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, os, subprocess, json, numpy as np, pandas as pd, joblib
 
-MP = f"{WORK_ROOT}/models/ids_pooled_6city.joblib"  # saved model file
+MP = f"{WORK_ROOT}/models/ids_pooled_9city.joblib"  # saved model file
 if sys.argv[1:] == ["train"]:
     import transfer_adapt_lib as T
 
@@ -51,7 +51,7 @@ if sys.argv[1:] == ["train"]:
             n_rows=len(d),
             top_features=imp.head(12).round(4).to_dict(),
         ),
-        open(f"{MULTI_DIR}/ids_pooled_6city_info.json", "w"),
+        open(f"{MULTI_DIR}/ids_pooled_9city_info.json", "w"),
         indent=1,
     )
     print("threshold", t, "OOF F1", max(f))

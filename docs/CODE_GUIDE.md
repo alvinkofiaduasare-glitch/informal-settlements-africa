@@ -149,7 +149,7 @@ of the pipeline.
 
 | Script | What it does |
 |---|---|
-| `pipeline/pooled_ids.py` | Pooled six-city IDS model (the recommended model) and its maps for every city. |
+| `pipeline/pooled_ids.py` | Pooled nine-city IDS model (the recommended model) and its maps for every city. |
 | `pipeline/figures.py` | Report figures. |
 | `pipeline/make_deliverables.py` | The Accra data package (rasters, vectors, validation, tables, protocols, code). |
 

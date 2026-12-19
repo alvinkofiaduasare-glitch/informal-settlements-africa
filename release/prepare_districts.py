@@ -37,7 +37,7 @@ UNIT_NAME = {
 }
 
 
-# File patterns of the class maps per city. "d" = IDS map shown in the atlas (pooled 6-city model outside Accra),
+# File patterns of the class maps per city. "d" = IDS map shown in the atlas (pooled 9-city model outside Accra),
 # "z" = zero-shot IDS.
 def maps(city):
     if city == "accra":

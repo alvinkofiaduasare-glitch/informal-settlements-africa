@@ -220,9 +220,9 @@
    "id": "kano",
    "name": "Kano",
    "country": "Nigeria",
-   "role": "unlabelled",
+   "role": "test",
    "region": "West Africa",
-   "note": "Mapped but not labelled. Maps are unvalidated.",
+   "note": "Labelled test city, 500 cells. Sahelian city with walled compound housing.",
    "bounds": [
     [
      11.840328513679594,
@@ -238,7 +238,7 @@
     351
    ],
    "has_zero_shot": true,
-   "n_cells": 0,
+   "n_cells": 500,
    "center": [
     12.000658301636019,
     8.516295369159607
@@ -250,9 +250,9 @@
    "id": "tamale",
    "name": "Tamale",
    "country": "Ghana",
-   "role": "unlabelled",
+   "role": "test",
    "region": "West Africa",
-   "note": "Data-poor city, mapped but not labelled. Maps are unvalidated.",
+   "note": "Labelled data-poor test city, 450 cells. The two interpreters disagreed most here on IDS.",
    "bounds": [
     [
      9.284630029605514,
@@ -268,7 +268,7 @@
     260
    ],
    "has_zero_shot": true,
-   "n_cells": 0,
+   "n_cells": 450,
    "center": [
     9.403646636581357,
     -0.8395228708106519
@@ -280,9 +280,9 @@
    "id": "monrovia",
    "name": "Monrovia",
    "country": "Liberia",
-   "role": "unlabelled",
+   "role": "test",
    "region": "West Africa",
-   "note": "Data-poor city, mapped but not labelled. Weak building data. Maps are unvalidated.",
+   "note": "Labelled data-poor test city, 500 cells. Weak building data.",
    "bounds": [
     [
      6.159788219440551,
@@ -298,7 +298,7 @@
     309
    ],
    "has_zero_shot": true,
-   "n_cells": 0,
+   "n_cells": 500,
    "center": [
     6.301514097589249,
     -10.797519923330562
