@@ -311,6 +311,7 @@
       <div class="crumb"><button data-go="home">All cities</button> <span>›</span> <span>${esc(CITY.name)}</span></div>
       <h2>${esc(CITY.name)} <span class="badge ${cls}">${role}</span></h2>
       <div class="sub">${esc(CITY.country)} · ${CITY.n_units} ${esc(CITY.unit_name.toLowerCase())} · ${S.year}</div>
+      <div class="sub">${cityArea()}</div>
       ${bigNumbers(t, t0)}
       <div class="sentence">In ${S.year}, about <b>${fmt(share, 0)}%</b> of built-up land in ${esc(CITY.name)} was in informal settlements.${top ? ` The highest share was in <b>${esc(top.n)}</b> (${fmt(top.v, 0)}%).` : ""}</div>
       <div class="sec"><span>${esc(m.short)} by ${esc(CITY.unit_name.toLowerCase())}</span><span class="pill">${S.year}</span></div>
@@ -324,6 +325,13 @@
       <p class="note">${esc(CITY.note)}</p>`;
     drawChart(YEARS.map((y) => STATS.map_area_km2[y].informal));
     wireSide();
+  }
+  // mapped area (districts clipped to the map window) and how much of it is built up, for scale
+  function cityArea() {
+    const a = DIST.features.reduce((s, f) => s + (f.properties.area_km2 || 0), 0);
+    if (!a) return "";
+    const b = cityTotals(S.year).b;
+    return `Mapped area: <b>${fmt(a, 0)} km²</b>, of which ${fmt((100 * b) / a, 0)}% built up in ${S.year}`;
   }
   function singular(s) { const w = s.toLowerCase(); return w.endsWith("ies") ? w.slice(0, -3) + "y" : w.endsWith("s") ? w.slice(0, -1) : w; }
   // sample-based area estimates with 95% intervals (more reliable than map areas)
