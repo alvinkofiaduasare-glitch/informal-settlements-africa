@@ -24,7 +24,7 @@
     share: { label: "Share of built-up in informal settlements", short: "Informal settlement share", unit: "%", ramp: "amber", dp: 0,
       get: (p, y) => (p[`b${y}`] >= 0.3 ? (100 * p[`d${y}`]) / p[`b${y}`] : null) },
     informal: { label: "Area of informal settlements", short: "Informal settlement area", unit: "km²", ramp: "amber", dp: 1, get: (p, y) => p[`d${y}`] },
-    change: { label: "Change in informal settlement area since 2017", short: "Change since 2017", unit: "km²", ramp: "div", dp: 1, signed: true,
+    change: { label: "Mapped change in informal settlement area since 2017 (indicative)", short: "Mapped change since 2017", unit: "km²", ramp: "div", dp: 1, signed: true,
       get: (p, y) => p[`d${y}`] - p.d2017 },
     built: { label: "Built-up area", short: "Built-up", unit: "km²", ramp: "blue", dp: 1, get: (p, y) => p[`b${y}`] },
   };
@@ -129,7 +129,7 @@
     const lab = (v) => (m.signed ? sgn(v, m.dp) : fmt(v, m.dp));
     $("#scale").innerHTML = `<div class="ramp">${r.map((c) => `<i style="background:${c}"></i>`).join("")}</div>
       <div class="ticks"><span></span>${breaks.map((b) => `<span>${lab(b)}</span>`).join("")}<span></span></div>
-      <div class="unit">${esc(m.label)} (${m.unit}), ${S.year}${m.signed && S.year === 2017 ? ". Pick a later year to see change." : ""}</div>`;
+      <div class="unit">${esc(m.label)} (${m.unit}), ${S.year}${m.signed ? (S.year === 2017 ? ". Pick a later year to see change." : ". This is map differencing, which overstates change. For the measured change use the city-wide sample estimate in the panel.") : ""}</div>`;
   }
 
   // ------------------------------------------------------------------ districts layer
@@ -274,11 +274,12 @@
     const a = STATS.accuracy;
     let f1 = null;
     if (a && a.kind === "transfer") f1 = a.informal["LOCO+LOC"];
-    if (a && a.kind === "accra") { const r = a.rows.find((x) => x.map === "Ensemble (map)"); f1 = YEARS.reduce((s, y) => s + r[y], 0) / YEARS.length; }
+    let f1txt = null;
+    if (a && a.kind === "accra") { const r = a.rows.find((x) => x.map === "Ensemble (map)"); const v = YEARS.map((y) => r[y]); f1 = v.reduce((s, x) => s + x, 0) / v.length; f1txt = `F1 ${fmt(Math.min(...v), 2)} to ${fmt(Math.max(...v), 2)} across the four years`; }
     if (f1 == null) return `<div class="reliab"><div><b>Not checked against labels.</b> Treat these maps as a first look.</div></div>`;
     const n = f1 >= 0.75 ? 4 : f1 >= 0.65 ? 3 : f1 >= 0.5 ? 2 : 1;
     const word = ["", "weak", "fair", "good", "very good"][n];
-    return `<div class="reliab"><div><b>Map of informal settlements: ${word}</b> (F1 ${fmt(f1, 2)} against interpreter labels).<br><span class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span></div></div>`;
+    return `<div class="reliab"><div><b>Map of informal settlements: ${word}</b> (${f1txt || `F1 ${fmt(f1, 2)}`} against interpreter labels).<br><span class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span></div></div>`;
   }
   // city map areas in km2 for one year
   function cityTotals(y) {
@@ -287,7 +288,7 @@
   }
   // the two headline numbers with change since 2017
   function bigNumbers(t, t0) {
-    const cell = (k, col, v, v0) => `<div><div class="k"><i style="background:${col}"></i>${k}</div><div class="v">${fmt(v, v >= 100 ? 0 : 1)}<small>km²</small></div><div class="d">${S.year === 2017 ? "&nbsp;" : `${sgn(v - v0, v >= 100 ? 0 : 1)} since 2017`}</div></div>`;
+    const cell = (k, col, v, v0) => `<div><div class="k"><i style="background:${col}"></i>${k}</div><div class="v">${fmt(v, v >= 100 ? 0 : 1)}<small>km²</small></div><div class="d">${S.year === 2017 ? "&nbsp;" : `${sgn(v - v0, v >= 100 ? 0 : 1)} on the map since 2017`}</div></div>`;
     return `<div class="big">${cell("Built-up", C.built, t.b, t0.b)}${cell("Informal settlements", C.informal, t.d, t0.d)}</div>`;
   }
   // districts sorted by the current measure, for the ranked list
