@@ -24,8 +24,6 @@
     share: { label: "Share of built-up in informal settlements", short: "Informal settlement share", unit: "%", ramp: "amber", dp: 0,
       get: (p, y) => (p[`b${y}`] >= 0.3 ? (100 * p[`d${y}`]) / p[`b${y}`] : null) },
     informal: { label: "Area of informal settlements", short: "Informal settlement area", unit: "km²", ramp: "amber", dp: 1, get: (p, y) => p[`d${y}`] },
-    change: { label: "Mapped change in informal settlement area since 2017 (indicative)", short: "Mapped change since 2017", unit: "km²", ramp: "div", dp: 1, signed: true,
-      get: (p, y) => p[`d${y}`] - p.d2017 },
     built: { label: "Built-up area", short: "Built-up", unit: "km²", ramp: "blue", dp: 1, get: (p, y) => p[`b${y}`] },
   };
   const ROLE = { development: ["Development site", "b-dev"], test: ["Checked", "b-test"], unlabelled: ["Not checked", "b-none"] };  // badge text and CSS class per city role
@@ -286,9 +284,9 @@
     const A = STATS.map_area_km2[y];
     return { b: A.built, d: A.informal };
   }
-  // the two headline numbers with change since 2017
+  // the two headline map areas for the chosen year (no map-based change: differencing maps overstates it)
   function bigNumbers(t, t0) {
-    const cell = (k, col, v, v0) => `<div><div class="k"><i style="background:${col}"></i>${k}</div><div class="v">${fmt(v, v >= 100 ? 0 : 1)}<small>km²</small></div><div class="d">${S.year === 2017 ? "&nbsp;" : `${sgn(v - v0, v >= 100 ? 0 : 1)} on the map since 2017`}</div></div>`;
+    const cell = (k, col, v, v0) => `<div><div class="k"><i style="background:${col}"></i>${k}</div><div class="v">${fmt(v, v >= 100 ? 0 : 1)}<small>km²</small></div></div>`;
     return `<div class="big">${cell("Built-up", C.built, t.b, t0.b)}${cell("Informal settlements", C.informal, t.d, t0.d)}</div>`;
   }
   // districts sorted by the current measure, for the ranked list
@@ -368,7 +366,7 @@
       <div class="est"><table><tr><th></th>${YEARS.map((y) => `<th>${y}</th>`).join("")}</tr>
         <tr><td>${esc(shortName(p.name))}</td>${YEARS.map((y) => `<td>${fmt(MEASURES.share.get(p, y), 0)}%</td>`).join("")}</tr>
         <tr><td>${esc(CITY.name)}</td>${YEARS.map((y) => `<td>${fmt((100 * STATS.map_area_km2[y].informal) / STATS.map_area_km2[y].built, 0)}%</td>`).join("")}</tr></table></div>
-      <p class="note">District figures add up 100 m map cells. Year-to-year differences include model noise, so treat small changes with care.</p>
+      <p class="note">District figures add up 100 m map cells. Map areas for different years include model noise, so do not read the difference between years as change.</p>
       <button class="more" data-go="city">Back to ${esc(CITY.name)}</button>`;
     drawChart(YEARS.map((y) => p[`d${y}`]));
     wireSide();
@@ -626,7 +624,6 @@
       S.measure = b.dataset.m;
       $$("#measures button").forEach((x) => x.setAttribute("aria-checked", x === b));
       computeBreaks(); drawScale(); restyle(); renderSide(); saveHash();
-      if (S.measure === "change" && S.year === 2017) toast("Pick a later year to see change since 2017");
     }));
     $("#lc-toggle").addEventListener("click", () => {
       const open = $("#legend-card").classList.toggle("open");
