@@ -1,7 +1,7 @@
 """Build the files to attach to the GitHub release that the online atlas links to.
 
 The online atlas (GitHub Pages) cannot serve the 1.6 GB data release, so each city
-is packed into one zip and attached to a GitHub release tagged data-v2.0 (data-v1.0 was the release before the IDS renaming):
+is packed into one zip and attached to a GitHub release tagged data-v3.0 (data-v2.0 and data-v1.0 hold the same data under earlier file names: ids_* and duf_*):
 
     <city>.zip      maps, vectors, checked sample labels and processed imagery
     tables.zip      accuracy, area and change tables
@@ -48,7 +48,7 @@ def main():
         print(f"  {dst}  {os.path.getsize(dst) / 1e6:.0f} MB")
     # the data dictionary is attached unzipped
     shutil.copy(os.path.join(a.data, "README.md"), os.path.join(a.out, "README.md"))
-    print("done. Attach every file in", a.out, "to a GitHub release tagged data-v2.0.")
+    print("done. Attach every file in", a.out, "to a GitHub release tagged data-v3.0.")
 
 
 if __name__ == "__main__":

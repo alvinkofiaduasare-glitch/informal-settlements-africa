@@ -3,7 +3,7 @@
 """Round-2 independent validation (730 cells, 6 strata drawn from a narrow-informal map and its 2017-2026 change;
 none of the cells was used in training). The interpreters applied the narrow visual definition of informal
 settlement (code 3). Stehman (2014) estimator for strata != map classes, Olofsson-style change-area estimates,
-inter-rater agreement. The round-2 cells and labels are reused for IDS in validate_ids.py.
+inter-rater agreement. The round-2 cells and labels are reused for informal settlements in validate_informal.py.
 
 Stage: 11 (accuracy, area and change against the visual labels, round 2). Accra.
 Inputs:  round-2 key and the label files validation_labels_KO.csv / _YB.csv in {LABELS_DIR}/validation_round2/;

@@ -132,7 +132,7 @@
    "country": "Tanzania",
    "role": "test",
    "region": "East Africa",
-   "note": "Labelled test city, 500 cells. Zero-shot maps undercount informal and deprived settlements here.",
+   "note": "Labelled test city, 500 cells. Zero-shot maps undercount informal settlements here.",
    "bounds": [
     [
      -7.012701632803607,
@@ -252,7 +252,7 @@
    "country": "Ghana",
    "role": "test",
    "region": "West Africa",
-   "note": "Labelled data-poor test city, 450 cells. The two interpreters disagreed most here on IDS.",
+   "note": "Labelled data-poor test city, 450 cells. The two interpreters disagreed most here on informal settlements.",
    "bounds": [
     [
      9.284630029605514,

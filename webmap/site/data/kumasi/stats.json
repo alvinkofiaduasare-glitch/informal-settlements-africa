@@ -2,28 +2,28 @@
  "map_area_km2": {
   "2017": {
    "built": 431.5,
-   "ids": 38.8,
-   "ids_zero_shot": 24.0
+   "informal": 38.8,
+   "informal_zero_shot": 24.0
   },
   "2020": {
    "built": 636.7,
-   "ids": 38.3,
-   "ids_zero_shot": 25.0
+   "informal": 38.3,
+   "informal_zero_shot": 25.0
   },
   "2023": {
    "built": 781.5,
-   "ids": 32.0,
-   "ids_zero_shot": 33.0
+   "informal": 32.0,
+   "informal_zero_shot": 33.0
   },
   "2026": {
    "built": 784.2,
-   "ids": 28.4,
-   "ids_zero_shot": 24.2
+   "informal": 28.4,
+   "informal_zero_shot": 24.2
   }
  },
  "accuracy": {
   "kind": "transfer",
-  "ids": {
+  "informal": {
    "ZS": 0.71,
    "LOCO": 0.7,
    "LOCAL": 0.73,
@@ -36,7 +36,7 @@
   "note": "F1 against consensus labels, mean of epochs and repeats."
  },
  "sample_area_km2": {
-  "ids": {
+  "informal": {
    "2017": [
     24.5,
     10.0

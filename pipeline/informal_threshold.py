@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Threshold check for the IDS map: choose a cut on p(IDS) using round-1 cells only (per-interpreter mean F1),
+"""Threshold check for the informal settlement map: choose a cut on p(informal settlements) using round-1 cells only (per-interpreter mean F1),
 then evaluate it on the independent round-2 cells.
 
-Stage: 14 (threshold check for the informal and deprived settlements layer). Accra.
-Inputs:  validate_ids.py (round-3 answers, estimators) and {OUT_DIR}/maps/ids_<year>.tif (band 3 = P(IDS)).
+Stage: 14 (threshold check for the informal settlements layer). Accra.
+Inputs:  validate_informal.py (round-3 answers, estimators) and {OUT_DIR}/maps/informal_<year>.tif (band 3 = P(informal settlements)).
 Output:  printed only: best threshold per year on round 1, its F1/UA/PA on round 2, and the mapped area.
 Result:  a tuned threshold did not beat the default (most probable class), so the default was kept.
 """
@@ -12,13 +12,13 @@ Result:  a tuned threshold did not beat the default (most probable class), so th
 from config import *  # noqa: F403  (paths: DATA_ROOT, WORK_ROOT, OUT_DIR, MULTI_DIR, LABELS_DIR, EXT_DIR, CODE_DIR)
 import sys, io, contextlib, numpy as np, rasterio
 
-# Importing validate_ids runs it; its printed output is hidden here.
+# Importing validate_informal runs it; its printed output is hidden here.
 with contextlib.redirect_stdout(io.StringIO()):
-    import validate_ids as B
+    import validate_informal as B
 P = {}
 for e in B.EP:
-    with rasterio.open(f"{OUT_DIR}/maps/ids_{e}.tif") as r:
-        P[e] = r.read(3)  # P(informal and deprived settlements) of every cell
+    with rasterio.open(f"{OUT_DIR}/maps/informal_{e}.tif") as r:
+        P[e] = r.read(3)  # P(informal settlements) of every cell
 
 
 def f1(d, e, t, rv):

@@ -6,7 +6,7 @@ features for every epoch. Output pred_xgb_{ep}.tif in the city's WORK folder (sa
 Stage: 15 (transfer test, zero-shot XGBoost maps of another city).
 Inputs:  Accra models {ACCRA_WORK}/models/s2-s1_pooled_XGB_fold<k>.joblib and xgb_pooled_prior_ratio.json
          (accra_priors.py); the city's features through dataset.load().
-Outputs: {WORK}/pred_xgb_<year>.tif (6 bands as in Accra; class 2 here is informal and deprived settlements (IDS)).
+Outputs: {WORK}/pred_xgb_<year>.tif (6 bands as in Accra; class 2 here is informal settlements).
 Run:     CITY=kumasi python pipeline/predict_transfer.py
 """
 

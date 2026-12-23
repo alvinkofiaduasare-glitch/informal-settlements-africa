@@ -167,12 +167,12 @@ for c in CITIES:
         for f in sorted(os.listdir(base)):
             if f.endswith(".tif") and not f.startswith("context"):
                 copy_tif(f"{base}/{f}", f"{od}/maps/{f}")
-        ids = lambda e: f"{base}/ids_{e}.tif"
+        ids = lambda e: f"{base}/informal_{e}.tif"
     else:
         base = f"{MULTI_DIR}/{c}/maps"
         ren = {  # clearer public names for the transfer-city maps
-            "ids": "ids_zero_shot",
-            "ids_pooled": "ids_pooled",
+            "informal": "informal_zero_shot",
+            "informal_pooled": "informal_pooled",
             "pred_xgb": "model_xgboost_zero_shot",
         }
         for f in sorted(os.listdir(base)):
@@ -180,14 +180,14 @@ for c in CITIES:
                 continue
             stem, e = f[:-9], f[-8:-4]
             copy_tif(f"{base}/{f}", f"{od}/maps/{ren.get(stem, stem)}_{e}.tif")
-        ids = lambda e: f"{base}/ids_pooled_{e}.tif"  # outside Accra the vectors come from the pooled 9-city IDS map
+        ids = lambda e: f"{base}/informal_pooled_{e}.tif"  # outside Accra the vectors come from the pooled 9-city informal settlement map
     # 3 vectors
     vd = f"{od}/vectors"
     os.makedirs(vd, exist_ok=True)
     parts = []
     for e in EP:
         for path, val, name in [
-            (ids(e), 2, "ids"),
+            (ids(e), 2, "informal"),
             (ids(e), 1, "formal_other_built"),
         ]:
             g = vectorise(path, val, None, e, name)
@@ -196,7 +196,7 @@ for c in CITIES:
     gpkg = f"{vd}/{c}_map_layers.gpkg"
     if os.path.exists(gpkg):
         os.remove(gpkg)
-    # one GeoPackage layer per map layer and epoch; shapefiles (dissolved) for IDS only
+    # one GeoPackage layer per map layer and epoch; shapefiles (dissolved) for informal settlements only
     for (lay, e), g in allg.groupby(["layer", "epoch"]):
         g = gpd.GeoDataFrame(g, crs=parts[0].crs)
         g.to_file(gpkg, layer=f"{lay}_{e}", driver="GPKG")
@@ -213,7 +213,7 @@ for c in CITIES:
     sa = gpd.GeoDataFrame({"city": [NAMES[c]]}, geometry=[box(*bb)], crs=crs)
     sa.to_file(f"{vd}/shapefiles/{c}_study_area.shp")
     sa.to_file(gpkg, layer="study_area", driver="GPKG")
-    # 4 validation sample and labels (KO_c2017 = class code, KO_i2017 = IDS yes/no)
+    # 4 validation sample and labels (KO_c2017 = class code, KO_i2017 = informal settlement yes/no)
     vdir = f"{od}/validation"
     os.makedirs(vdir, exist_ok=True)
     if c == "accra":
@@ -232,14 +232,14 @@ for c in CITIES:
             if c in LABELLED and os.path.exists(p):
                 # Rename label columns to KO_c2017 / YB_d2017 etc. so both interpreters fit in one table.
                 L = pd.read_csv(p)
-                # Sheets returned before the renaming call the IDS answer duf_<year>; publish it as ids_<year>.
-                L = L.rename(columns={k: "ids_" + k[4:] for k in L.columns if k.startswith("duf_")})
+                # Returned sheets call the informal settlement answer duf_<year> or informal_<year> (earlier names); publish it as informal_<year>.
+                L = L.rename(columns={k: "informal_" + k[4:] for k in L.columns if k.startswith(("duf_", "informal" + "_"))})
                 L["interpreter"] = who  # publish initials only, never the interpreters' names
                 L.to_csv(f"{vdir}/{c}_labels_{who}.csv", index=False)
                 keep = [
                     k
                     for k in L.columns
-                    if k == "cell_id" or k.startswith(("label_", "ids_"))
+                    if k == "cell_id" or k.startswith(("label_", "informal_"))
                 ]
                 ren = {
                     k: f"{who}_{'c' if k.startswith('label_') else 'i'}{k[-4:]}"
@@ -248,5 +248,5 @@ for c in CITIES:
                 }
                 g = g.merge(L[keep].rename(columns=ren), on="cell_id", how="left")
     g.to_file(f"{vdir}/{c}_validation_cells.gpkg", driver="GPKG")
-    g.to_file(f"{vd}/shapefiles/{c}_validation_cells.shp")
+    shp_safe(g).to_file(f"{vd}/shapefiles/{c}_validation_cells.shp")
     print(c, "done", flush=True)

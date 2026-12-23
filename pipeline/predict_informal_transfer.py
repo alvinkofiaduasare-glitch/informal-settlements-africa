@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Zero-shot map of informal and deprived settlements (IDS) for another city:
+"""Zero-shot map of informal settlements for another city:
 mean of the Accra XGBoost and Accra GPU U-Net class probabilities, class = most probable class.
 
-Stage: 15 (transfer test, zero-shot IDS maps of another city).
+Stage: 15 (transfer test, zero-shot informal settlement maps of another city).
 Inputs:  {WORK}/pred_xgb_<year>.tif (predict_transfer.py), {WORK}/pred_unetgpu_<tag>.npy (predict_unetgpu.py).
-Outputs: {WORK}/ids_<year>.tif (bands: P non-built, P formal/other built, P IDS, class).
-Run:     CITY=kumasi python pipeline/predict_ids_transfer.py
-Note:    this is the IDS part of the former predict_core_transfer.py (now in archive/core_informal/),
+Outputs: {WORK}/informal_<year>.tif (bands: P non-built, P formal/other built, P informal settlements, class).
+Run:     CITY=kumasi python pipeline/predict_informal_transfer.py
+Note:    this is the informal settlement part of the former predict_core_transfer.py (now in archive/core_informal/),
          which wrote the same ensemble maps under the name deprived_fabric_<year>.tif.
 """
 
@@ -31,17 +31,17 @@ for e in [2017, 2020, 2023, 2026]:
         valid = np.isfinite(r.read(3))
     U = np.load(f"{WORK}/pred_unetgpu_{UT[e]}.npy")
     U = np.where(U.sum(0) > 0, U, np.nan)  # cells the U-Net did not cover are all zero: mark them missing
-    P = (X + U) / 2  # IDS map = mean of the XGBoost and U-Net probabilities
+    P = (X + U) / 2  # Informal settlement map = mean of the XGBoost and U-Net probabilities
     ok = valid & np.isfinite(P).all(0)
     cb = np.where(ok, P.argmax(0), 255).astype("float32")  # class = most probable class
     Pm = np.where(ok, P, np.nan)
-    with rasterio.open(f"{WORK}/ids_{e}.tif", "w", count=4, **prof) as d:
+    with rasterio.open(f"{WORK}/informal_{e}.tif", "w", count=4, **prof) as d:
         d.write(np.concatenate([Pm, cb[None]]))
-        for i, n in enumerate(["p_non_built", "p_formal_other_built", "p_ids", "class"]):
+        for i, n in enumerate(["p_non_built", "p_formal_other_built", "p_informal", "class"]):
             d.set_band_description(i + 1, n)
     print(
         e,
-        "IDS km2 %.1f built km2 %.1f xgb IDS %.1f unet IDS %.1f"
+        "Informal settlement km2 %.1f built km2 %.1f xgb informal settlements %.1f unet informal settlements %.1f"
         % (
             (cb == 2).sum() / 100,
             ((cb == 1) | (cb == 2)).sum() / 100,

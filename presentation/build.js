@@ -15,7 +15,7 @@ try { ({ applyTheme } = require(process.env.APPLY_THEME_JS || "./apply_theme.js"
 
 // theme name, fonts and colour slots written into the .pptx
 const THEME = {
-  name: "Informal and Deprived Settlements",
+  name: "Informal Settlements",
   headFontFace: "Cambria",
   bodyFontFace: "Calibri",
   colors: {
@@ -158,19 +158,19 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
   // 4 Unit
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The question" });
   s.addText("Everything is judged on a 100 m cell", { placeholder: "title" });
-  s.addImage({ path: IMG + "s2_ids_W0248.png", x: 0.6, y: 1.45, w: 4.3, h: 4.3 });
+  s.addImage({ path: IMG + "s2_informal_W0248.png", x: 0.6, y: 1.45, w: 4.3, h: 4.3 });
   TX(s, "Sentinel-2, 10 m pixels. The white square is one cell: 10 × 10 pixels, 1 hectare.", { x: 0.6, y: 5.9, w: 4.3, h: 0.7, fontSize: 13, color: H.muted });
   const why = [["A dwelling is smaller than a pixel", "Roofs of 20–40 m² sit inside one 10 m pixel. What the satellite sees is the texture of many roofs, so we need a patch of pixels."], ["Errors of a few metres stop mattering", "Image alignment and interpreter error are small next to 100 m."], ["It matches IDEAMAPS", "The deprived-area grid in use across the region, so results compare cell for cell."]];
   why.forEach((w, i) => {
     TX(s, w[0], { x: 5.35, y: 1.5 + i * 1.08, w: 3.6, h: 0.35, fontSize: 16, bold: true, objectName: `anim1_w${i}` });
     TX(s, w[1], { x: 5.35, y: 1.86 + i * 1.08, w: 3.6, h: 0.7, fontSize: 13, color: H.muted, objectName: `anim1_x${i}` });
   });
-  s.addChart(pres.charts.BAR, [{ name: "IDS cells kept", labels: ["100 m", "200 m", "300 m", "500 m"], values: [100, 74, 74, 65] }], Object.assign(chartBase(), {
+  s.addChart(pres.charts.BAR, [{ name: "Informal settlement cells kept", labels: ["100 m", "200 m", "300 m", "500 m"], values: [100, 74, 74, 65] }], Object.assign(chartBase(), {
     x: 9.3, y: 1.75, w: 3.45, h: 3.9, barDir: "col", chartColors: [H.amber], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: '0"%"', valAxisHidden: true, valGridLine: { style: "none" }, valAxisMaxVal: 115, showLegend: false, barGapWidthPct: 45, objectName: "anim2_chart",
   }));
   TX(s, "Coarser cells lose the small settlements", { x: 9.3, y: 1.4, w: 3.45, h: 0.35, fontSize: 14, bold: true, objectName: "anim2_ct" });
-  TX(s, "Share of 2023 IDS cells that survive majority aggregation", { x: 9.3, y: 5.7, w: 3.45, h: 0.6, fontSize: 12, color: H.muted, objectName: "anim2_cn" });
-  s.addNotes("Before any model, we fixed the unit. One hectare, ten by ten Sentinel pixels. A shack is smaller than a pixel, so the signal is texture across many pixels. On the right is why we didn't go coarser: at 200 metres a quarter of the IDS cells vanish, at 500 metres a third, and the ones that vanish are the small coastal pockets that matter most.");
+  TX(s, "Share of 2023 informal settlement cells that survive majority aggregation", { x: 9.3, y: 5.7, w: 3.45, h: 0.6, fontSize: 12, color: H.muted, objectName: "anim2_cn" });
+  s.addNotes("Before any model, we fixed the unit. One hectare, ten by ten Sentinel pixels. A shack is smaller than a pixel, so the signal is texture across many pixels. On the right is why we didn't go coarser: at 200 metres a quarter of the informal settlement cells vanish, at 500 metres a third, and the ones that vanish are the small coastal pockets that matter most.");
 
   // 5 Classes screenshots
   pres.addSection({ title: "Building the method in Accra" });
@@ -184,8 +184,8 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
   const cls = [
     ["Non-built", "Fewer than three roofed buildings", "non-built_V0008", H.sage],
     ["Formal or other built", "Planned plots, drivable roads, larger buildings", "formal_V0906", H.blue],
-    ["Informal and deprived settlement (IDS)", "Dense, mostly off-road, no readable plot grid, little open space", "ids_W0473", H.amber],
-    ["IDS at its most crowded", "Tiny roofs, footpaths only, makeshift materials", "ids_W0248", H.amber],
+    ["Informal settlements", "Dense, mostly off-road, no readable plot grid, little open space", "informal_W0473", H.amber],
+    ["Informal settlements at its most crowded", "Tiny roofs, footpaths only, makeshift materials", "informal_W0248", H.amber],
   ];
   cls.forEach((c, i) => {
     const x = 0.6 + i * 3.08;
@@ -195,22 +195,22 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
     TX(s, c[0], { x: x + 0.3, y: 5.6, w: 2.55, h: 0.5, fontSize: 14, bold: true, objectName: `anim${i + 1}_n` });
     TX(s, c[1], { x: x + 0.3, y: 6.08, w: 2.55, h: 0.55, fontSize: 12, color: H.muted, objectName: `anim${i + 1}_t` });
   });
-  TX(s, "Top: Sentinel-2 annual composite 2025 (what the model sees). Bottom: Google Open Buildings footprints. White square = the labelled 1 ha cell. All four are Accra cells on which both interpreters agreed in every epoch; the two on the right are both IDS.", { x: 0.6, y: 6.68, w: 12.1, h: 0.3, fontSize: 10, color: H.muted });
-  s.addNotes("These are real sample cells from Accra where both interpreters agreed, in every year. Top row is what the model sees, a Sentinel-2 composite. Bottom row is building footprints, which is closer to what the interpreters judged on high-resolution imagery. Non-built, formal, then two cells of informal and deprived settlement, IDS. The third is dense with larger roofs and a faint street grid underneath. The fourth is roof against roof with no grid at all. Both count as IDS: the class covers the whole range from crowded unplanned quarters to the most makeshift settlements.");
+  TX(s, "Top: Sentinel-2 annual composite 2025 (what the model sees). Bottom: Google Open Buildings footprints. White square = the labelled 1 ha cell. All four are Accra cells on which both interpreters agreed in every epoch; the two on the right are both informal settlements.", { x: 0.6, y: 6.68, w: 12.1, h: 0.3, fontSize: 10, color: H.muted });
+  s.addNotes("These are real sample cells from Accra where both interpreters agreed, in every year. Top row is what the model sees, a Sentinel-2 composite. Bottom row is building footprints, which is closer to what the interpreters judged on high-resolution imagery. Non-built, formal, then two cells of informal settlement, informal settlements. The third is dense with larger roofs and a faint street grid underneath. The fourth is roof against roof with no grid at all. Both count as informal settlements: the class covers the whole range from crowded unplanned quarters to the most makeshift settlements.");
 
-  // 6 IDS definition
+  // 6 informal settlement definition
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Building the method in Accra" });
-  s.addText("What counts as an informal and deprived settlement", { placeholder: "title" });
-  s.addImage({ path: IMG + "fp_ids_W0197.png", x: 0.6, y: 1.4, w: 3.0, h: 3.0, objectName: "anim1_a" });
-  s.addImage({ path: IMG + "fp_ids_W0070.png", x: 3.75, y: 1.4, w: 3.0, h: 3.0, objectName: "anim1_b" });
-  TX(s, "IDS, Accra Metropolitan", { x: 0.6, y: 4.5, w: 3.0, h: 0.3, fontSize: 12, color: H.muted, objectName: "anim1_ac" });
-  TX(s, "IDS, La-Nkwantanang-Madina", { x: 3.75, y: 4.5, w: 3.0, h: 0.35, fontSize: 12, color: H.muted, objectName: "anim1_bc" });
+  s.addText("What counts as an informal settlement", { placeholder: "title" });
+  s.addImage({ path: IMG + "fp_informal_W0197.png", x: 0.6, y: 1.4, w: 3.0, h: 3.0, objectName: "anim1_a" });
+  s.addImage({ path: IMG + "fp_informal_W0070.png", x: 3.75, y: 1.4, w: 3.0, h: 3.0, objectName: "anim1_b" });
+  TX(s, "Informal settlements, Accra Metropolitan", { x: 0.6, y: 4.5, w: 3.0, h: 0.3, fontSize: 12, color: H.muted, objectName: "anim1_ac" });
+  TX(s, "Informal settlements, La-Nkwantanang-Madina", { x: 3.75, y: 4.5, w: 3.0, h: 0.35, fontSize: 12, color: H.muted, objectName: "anim1_bc" });
   card(s, 7.2, 1.4, 5.5, 1.9, H.paper, "anim2_c1");
-  TX(s, [{ text: "Informal and deprived settlement (IDS)", options: { bold: true, color: "9A6A12", fontSize: 18, breakLine: true } }, { text: "3 of 5 over half the built area: roofs cover >50% with gaps under 3 m; most buildings off a 4 m road; no readable plot grid; small 1–2 storey mixed roofs; <10% open space.", options: { fontSize: 14 } }], { x: 7.45, y: 1.58, w: 5.05, h: 1.6, objectName: "anim2_t1" });
+  TX(s, [{ text: "Informal settlements", options: { bold: true, color: "9A6A12", fontSize: 18, breakLine: true } }, { text: "3 of 5 over half the built area: roofs cover >50% with gaps under 3 m; most buildings off a 4 m road; no readable plot grid; small 1–2 storey mixed roofs; <10% open space.", options: { fontSize: 14 } }], { x: 7.45, y: 1.58, w: 5.05, h: 1.6, objectName: "anim2_t1" });
   card(s, 7.2, 3.5, 5.5, 1.9, H.paper, "anim3_c2");
-  TX(s, [{ text: "One class, not two", options: { bold: true, color: H.ink, fontSize: 18, breakLine: true } }, { text: "A narrower visual definition of informal settlement was tried. Interpreters agreed on it less and no model passed F1 0.63, so it was dropped. Every such cell counts as IDS.", options: { fontSize: 14 } }], { x: 7.45, y: 3.68, w: 5.05, h: 1.6, objectName: "anim3_t2" });
-  TX(s, "IDS takes in informal settlements as well as old compound-house quarters, extended estates and dense trading areas.", { x: 0.6, y: 5.2, w: 6.2, h: 0.9, fontSize: 15, italic: true, color: H.ink });
-  s.addNotes("This definition came out of the work, not in at the start. I'll come back to why. A cell is IDS when three of five conditions hold over half its built area: dense roofs, no car access, no plot grid, small low-rise structures, little open space. We also tried a narrower visual definition of informal settlement. People agreed on it less and no model got past 0.63, so we dropped it and count those cells as IDS.");
+  TX(s, [{ text: "One class, not two", options: { bold: true, color: H.ink, fontSize: 18, breakLine: true } }, { text: "A narrower visual definition of informal settlement was tried. Interpreters agreed on it less and no model passed F1 0.63, so it was dropped. Every such cell counts as informal settlements.", options: { fontSize: 14 } }], { x: 7.45, y: 3.68, w: 5.05, h: 1.6, objectName: "anim3_t2" });
+  TX(s, "Informal settlement takes in informal settlements as well as old compound-house quarters, extended estates and dense trading areas.", { x: 0.6, y: 5.2, w: 6.2, h: 0.9, fontSize: 15, italic: true, color: H.ink });
+  s.addNotes("This definition came out of the work, not in at the start. I'll come back to why. A cell is informal settlements when three of five conditions hold over half its built area: dense roofs, no car access, no plot grid, small low-rise structures, little open space. We also tried a narrower visual definition of informal settlement. People agreed on it less and no model got past 0.63, so we dropped it and count those cells as informal settlements.");
 
   // 7 Silver reference
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Building the method in Accra" });
@@ -282,23 +282,23 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Building the method in Accra" });
   s.addText("So we widened the target", { placeholder: "title" });
   s.addImage({ path: IMG + "map_accra_2023.png", x: 6.55, y: 1.3, w: 6.15, h: 5.26 });
-  TX(s, [{ text: "■ ", options: { color: "E0A030" } }, { text: "informal and deprived settlements (IDS)   ", options: {} }, { text: "■ ", options: { color: H.slate } }, { text: "formal or other built", options: {} }], { x: 6.55, y: 6.6, w: 6.15, h: 0.3, fontSize: 12, color: H.muted });
+  TX(s, [{ text: "■ ", options: { color: "E0A030" } }, { text: "informal settlements   ", options: {} }, { text: "■ ", options: { color: H.slate } }, { text: "formal or other built", options: {} }], { x: 6.55, y: 6.6, w: 6.15, h: 0.3, fontSize: 12, color: H.muted });
   s.addTable([
     [{ text: "", options: {} }, { text: "Interpreters agree (F1)", options: { bold: true } }, { text: "Map accuracy (F1)", options: { bold: true } }],
-    [{ text: "IDS", options: { bold: true, color: "9A6A12" } }, "0.85", "0.68–0.79"],
+    [{ text: "Informal settlements", options: { bold: true, color: "9A6A12" } }, "0.85", "0.68–0.79"],
   ], { x: 0.6, y: 1.5, w: 5.6, colW: [1.7, 2.0, 1.9], fontFace: "Calibri", fontSize: 15, color: H.ink, border: { type: "solid", pt: 0.75, color: H.grid }, fill: { color: H.white }, rowH: 0.55, valign: "middle", objectName: "anim1_tab" });
-  TX(s, "We moved from what a person calls informal to informal and deprived settlements (IDS): five indicators of crowding, access and layout. Two people apply it the same way, and the IDS map reaches about 80% of the agreement between them.", { x: 0.6, y: 2.75, w: 5.6, h: 1.3, fontSize: 15, objectName: "anim2_t" });
-  TX(s, "A narrower visual definition, refitted on the interpreters' own labels, still topped out near 0.6. It was dropped; its cells count as IDS.", { x: 0.6, y: 4.25, w: 5.6, h: 1.3, fontSize: 15, color: H.muted, objectName: "anim3_t" });
+  TX(s, "We moved from what a person calls informal to informal settlements: five indicators of crowding, access and layout. Two people apply it the same way, and the informal settlement map reaches about 80% of the agreement between them.", { x: 0.6, y: 2.75, w: 5.6, h: 1.3, fontSize: 15, objectName: "anim2_t" });
+  TX(s, "A narrower visual definition, refitted on the interpreters' own labels, still topped out near 0.6. It was dropped; its cells count as informal settlements.", { x: 0.6, y: 4.25, w: 5.6, h: 1.3, fontSize: 15, color: H.muted, objectName: "anim3_t" });
   TX(s, "Accra, 2023", { x: 6.75, y: 1.45, w: 2.5, h: 0.35, fontSize: 13, bold: true, color: H.ink });
-  s.addNotes("So we changed the target to one that people and satellites can both see. Informal and deprived settlements, IDS, is what two interpreters agree on, F1 0.85 between them, and the map reaches 0.68 to 0.79. The narrower visual definition was hard for people as well as machines: even a model trained on the interpreters' own labels stayed around 0.6. The map shows IDS for Accra in 2023.");
+  s.addNotes("So we changed the target to one that people and satellites can both see. Informal settlements, informal settlements, is what two interpreters agree on, F1 0.85 between them, and the map reaches 0.68 to 0.79. The narrower visual definition was hard for people as well as machines: even a model trained on the interpreters' own labels stayed around 0.6. The map shows informal settlements for Accra in 2023.");
 
   // 12 Change
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Building the method in Accra" });
   s.addText("Step 4  |  Change comes from the sample, not the map", { placeholder: "title" });
   kicker(s, "Accra, net change 2017–2026 (km²): map differencing against paired interpreter labels");
   s.addChart(pres.charts.BAR, [
-    { name: "Subtracting the maps", labels: ["Built-up land", "IDS"], values: [632, 48] },
-    { name: "Paired sample estimate", labels: ["Built-up land", "IDS"], values: [274, 4.6] },
+    { name: "Subtracting the maps", labels: ["Built-up land", "Informal settlements"], values: [632, 48] },
+    { name: "Paired sample estimate", labels: ["Built-up land", "Informal settlements"], values: [274, 4.6] },
   ], Object.assign(chartBase(), {
     x: 0.6, y: 1.7, w: 7.2, h: 5.0, barDir: "col", barGrouping: "clustered", chartColors: [H.grey, H.teal], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0",
     valAxisHidden: true, valGridLine: { style: "none" }, valAxisMaxVal: 700, showLegend: true, legendPos: "t", barGapWidthPct: 60, catAxisLabelFontSize: 14,
@@ -306,10 +306,10 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
   TX(s, "2.3×", { x: 8.3, y: 1.8, w: 2.2, h: 0.9, fontFace: "Cambria", fontSize: 48, bold: true, color: H.ink, objectName: "anim1_a" });
   TX(s, "built-up growth overstated by the maps", { x: 10.4, y: 1.95, w: 2.3, h: 0.7, fontSize: 14, color: H.muted, objectName: "anim1_b" });
   TX(s, "10×", { x: 8.3, y: 3.0, w: 2.2, h: 0.9, fontFace: "Cambria", fontSize: 48, bold: true, color: H.terra, objectName: "anim2_a" });
-  TX(s, "IDS growth overstated by the maps", { x: 10.4, y: 3.15, w: 2.3, h: 0.7, fontSize: 14, color: H.muted, objectName: "anim2_b" });
+  TX(s, "Informal settlement growth overstated by the maps", { x: 10.4, y: 3.15, w: 2.3, h: 0.7, fontSize: 14, color: H.muted, objectName: "anim2_b" });
   TX(s, "A few per cent of error in each year is as big as any real change in a class that covers 2–10% of the land. Labelling the same cells in every year cancels it out.", { x: 8.3, y: 4.35, w: 4.4, h: 1.8, fontSize: 15, objectName: "anim3_t" });
-  TX(s, "Sample IDS change: +4.6 ± 8.0 km² (consensus); built-up +274 ± 58 km².", { x: 0.6, y: 6.6, w: 7.2, h: 0.3, fontSize: 11, color: H.muted });
-  s.addNotes("Step four, change. Subtract the 2017 map from the 2026 map and Accra gains 632 square kilometres of built land and 48 of IDS. Label the same cells in both years and you get 274 and about 5. Most of the IDS gain on the maps was not real. The reason is arithmetic: small yearly errors in a rare class add up to large fake trends. So maps show where; samples say how much and how fast.");
+  TX(s, "Sample informal settlement change: +4.6 ± 8.0 km² (consensus); built-up +274 ± 58 km².", { x: 0.6, y: 6.6, w: 7.2, h: 0.3, fontSize: 11, color: H.muted });
+  s.addNotes("Step four, change. Subtract the 2017 map from the 2026 map and Accra gains 632 square kilometres of built land and 48 of informal settlements. Label the same cells in both years and you get 274 and about 5. Most of the informal settlement gain on the maps was not real. The reason is arithmetic: small yearly errors in a rare class add up to large fake trends. So maps show where; samples say how much and how fast.");
 
   // 13 Section 2
   pres.addSection({ title: "Testing it across Africa" });
@@ -321,7 +321,7 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
   // 14 Transfer
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Testing it across Africa" });
   s.addText("Step 5  |  Pattern travels, spectra stay home", { placeholder: "title" });
-  kicker(s, "IDS F1 with the Accra models applied unchanged (consensus labels, mean of four years)");
+  kicker(s, "Informal settlement F1 with the Accra models applied unchanged (consensus labels, mean of four years)");
   const cities = ["Kumasi", "Lagos", "Nairobi", "Cape Town", "Juba", "Dar es Salaam"];
   s.addChart(pres.charts.BAR, [
     { name: "XGBoost (spectral statistics per cell)", labels: cities, values: [0.70, 0.56, 0.47, 0.26, 0.26, 0.17] },
@@ -341,14 +341,14 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
   // 15 Labels
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Testing it across Africa" });
   s.addText("Step 6  |  A few dozen local labels do most of the work", { placeholder: "title" });
-  kicker(s, "Mean IDS F1 across six cities, pooled model from the other cities plus n local cells");
+  kicker(s, "Mean informal settlement F1 across six cities, pooled model from the other cities plus n local cells");
   s.addChart(pres.charts.LINE, [{ name: "Pooled + local", labels: ["0", "25", "50", "100", "200", "~400"], values: [0.60, 0.61, 0.63, 0.64, 0.66, 0.66] }], Object.assign(chartBase(), {
     x: 0.6, y: 1.7, w: 6.6, h: 4.8, chartColors: [H.teal], lineSize: 2, lineDataSymbol: "circle", lineDataSymbolSize: 9, showValue: true, dataLabelPosition: "t", dataLabelFormatCode: "0.00",
     valAxisMinVal: 0.5, valAxisMaxVal: 0.7, valAxisLabelFormatCode: "0.00", showLegend: false, catAxisTitle: "Local labelled cells", showCatAxisTitle: true, catAxisTitleFontSize: 12, catAxisTitleColor: H.muted,
   }));
   TX(s, "Accra model as is: 0.54", { x: 0.9, y: 6.45, w: 5, h: 0.3, fontSize: 12, color: H.muted });
   s.addTable([
-    [{ text: "Arm", options: { bold: true } }, { text: "Mean IDS F1", options: { bold: true, align: "right" } }],
+    [{ text: "Arm", options: { bold: true } }, { text: "Mean informal settlement F1", options: { bold: true, align: "right" } }],
     ["Accra model as is", { text: "0.54", options: { align: "right" } }],
     ["Other five cities only", { text: "0.60", options: { align: "right" } }],
     ["Local labels only", { text: "0.67", options: { align: "right" } }],
@@ -367,8 +367,8 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
     TX(s, c[1], { x: x + 2.45, y: y + 0.1, w: 1.6, h: 0.6, fontSize: 16, bold: true, objectName: `anim${Math.floor(i / 3) + 1}_n${i}` });
     TX(s, [{ text: "Sample: ", options: { color: H.muted } }, { text: c[2] + " km²", options: { breakLine: true } }, { text: "Map: ", options: { color: H.muted } }, { text: c[3] + " km²" }], { x: x + 2.45, y: y + 0.75, w: 1.6, h: 0.8, fontSize: 13, objectName: `anim${Math.floor(i / 3) + 1}_v${i}` });
   });
-  TX(s, [{ text: "■ ", options: { color: "E0A030" } }, { text: "IDS   " }, { text: "■ ", options: { color: H.slate } }, { text: "formal or other built   " }, { text: "Sample = design-based IDS area ± 1 SE. The pooled model was trained on these cities' labels, so map areas are a fit, not a test." }], { x: 0.6, y: 6.6, w: 12.1, h: 0.3, fontSize: 11, color: H.muted });
-  s.addNotes("Here's the pooled IDS model on all six test cities. Next to each map is the sample estimate of IDS area and what the map says. Close in Cape Town and Juba, short in Dar es Salaam, about double in Nairobi, where dense formal estates look like deprived settlements. That's why area for reporting comes from the sample.");
+  TX(s, [{ text: "■ ", options: { color: "E0A030" } }, { text: "Informal settlements   " }, { text: "■ ", options: { color: H.slate } }, { text: "formal or other built   " }, { text: "Sample = design-based informal settlement area ± 1 SE. The pooled model was trained on these cities' labels, so map areas are a fit, not a test." }], { x: 0.6, y: 6.6, w: 12.1, h: 0.3, fontSize: 11, color: H.muted });
+  s.addNotes("Here's the pooled informal settlement model on all six test cities. Next to each map is the sample estimate of informal settlement area and what the map says. Close in Cape Town and Juba, short in Dar es Salaam, about double in Nairobi, where dense formal estates look like deprived settlements. That's why area for reporting comes from the sample.");
 
   // 17 Protocol
   pres.addSection({ title: "Where we are" });
@@ -376,7 +376,7 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
   s.addText("The method we now recommend", { placeholder: "title" });
   const proto = [
     ["Unit", "100 m grid; Sentinel-2 and Sentinel-1 every three years; normalise each year; harmonise on land only"],
-    ["Targets", "Map built-up land and informal and deprived settlements (IDS)"],
+    ["Targets", "Map built-up land and informal settlements"],
     ["Model", "Pooled across cities, led by a pretrained network that reads 10 m pattern; trained on several years"],
     ["Sample", "About 500 blind cells per city, two interpreters, every epoch; 25–50 of them adapt the model"],
     ["Validation", "Spatial blocks for model choice; scores against consensus and each interpreter"],
@@ -390,12 +390,12 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
     TX(s, p[0], { x: x + 0.95, y: y + 0.2, w: 4.8, h: 0.4, fontSize: 17, bold: true, objectName: `anim${i + 1}_h` });
     TX(s, p[1], { x: x + 0.95, y: y + 0.62, w: 4.8, h: 0.85, fontSize: 14, color: H.muted, objectName: `anim${i + 1}_t` });
   });
-  s.addNotes("Put together, this is where the method has landed. Six parts. A 100 metre grid, harmonised carefully. Two mapped targets, built-up land and IDS. A pooled model led by the pretrained network. A blind sample in each city that does double duty, adapting and validating. Spatial-block validation. And area and change from the sample, never from subtracting maps. For data-poor cities you skip the building-form reference entirely.");
+  s.addNotes("Put together, this is where the method has landed. Six parts. A 100 metre grid, harmonised carefully. Two mapped targets, built-up land and informal settlements. A pooled model led by the pretrained network. A blind sample in each city that does double duty, adapting and validating. Spatial-block validation. And area and change from the sample, never from subtracting maps. For data-poor cities you skip the building-form reference entirely.");
 
   // 18 Progress
   s = pres.addSlide({ masterName: "DARK_TOP", sectionTitle: "Where we are" });
   s.addText("Where the work stands", { placeholder: "title" });
-  const done = ["Accra chain built, four epochs, six models compared", "1,830 Accra cells labelled blind in three rounds", "Six test cities labelled and scored, four adaptation arms", "Pooled six-city IDS model and maps for nine cities", "Methodological report and journal draft written"];
+  const done = ["Accra chain built, four epochs, six models compared", "1,830 Accra cells labelled blind in three rounds", "Six test cities labelled and scored, four adaptation arms", "Pooled six-city informal settlement model and maps for nine cities", "Methodological report and journal draft written"];
   const next = ["Label Kano, Tamale and Monrovia (Sahel, data-poor)", "Replace example chips with very-high-resolution screenshots", "Figures for the paper; submit to Remote Sensing of Environment", "Release code, maps and labels openly"];
   TX(s, "Done", { x: 0.7, y: 1.75, w: 5.6, h: 0.5, fontSize: 22, bold: true, color: "7FD1C6", fontFace: "Cambria", objectName: "anim1_h" });
   done.forEach((d, i) => {
@@ -408,7 +408,7 @@ function card(s, x, y, w, h, fill, name) { s.addShape(pres.shapes.ROUNDED_RECTAN
     TX(s, d, { x: 7.45, y: 2.38 + i * 0.72, w: 5.2, h: 0.6, fontSize: 16, color: H.white, objectName: `anim2_t${i}` });
   });
   TX(s, "Questions and comments welcome.", { x: 0.7, y: 6.3, w: 11.9, h: 0.5, fontSize: 18, italic: true, color: "BFC3BC" });
-  s.addNotes("To close: what's done and what's next. The method is built, tested in six cities, and written up. Next we label the three cities we held back, including a Sahelian city with compound housing, which is the obvious gap. And we'd like your views on two things: whether the IDS definition fits what city agencies need, and whether a 500-cell sample per city is realistic for the agencies that would use this. Thank you.");
+  s.addNotes("To close: what's done and what's next. The method is built, tested in six cities, and written up. Next we label the three cities we held back, including a Sahelian city with compound housing, which is the obvious gap. And we'd like your views on two things: whether the informal settlement definition fits what city agencies need, and whether a 500-cell sample per city is realistic for the agencies that would use this. Thank you.");
 
   await pres.writeFile({ fileName: path.join(__dirname, "seminar.pptx") });
   await applyTheme(path.join(__dirname, "seminar.pptx"), THEME);

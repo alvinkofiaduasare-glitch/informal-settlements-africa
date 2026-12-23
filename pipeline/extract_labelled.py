@@ -6,7 +6,7 @@ Stage: 16 (transfer test: training/scoring table for the labelled cells of one c
 Inputs:  {MULTI_DIR}/<city>/validation/analyst_only/validation_key.csv, the city's features, zero-shot
          XGBoost and U-Net probabilities.
 Outputs: {WORK_ROOT}/transfer/feat_<city>.parquet: one row per labelled cell and epoch, with the stratum and N_h.
-Used by: transfer_adapt.py and pooled_ids.py.
+Used by: transfer_adapt.py and pooled_informal.py.
 Run:     CITY=kumasi python pipeline/extract_labelled.py
 """
 

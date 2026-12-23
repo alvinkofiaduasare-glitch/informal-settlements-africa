@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
 """Blind validation pack for a transfer city (~500 cells), stratified by the zero-shot 2023 maps:
-non-built 100, formal/other built 150, informal and deprived settlements (IDS) 250. Interpreters label all four
-epochs with the Accra codes (1/2/3/9) AND the IDS yes/no attribute in one pass.
-The six test-city packs of Dec 2026 split the IDS stratum in two (125 + 125) with an auxiliary narrow-informal
+non-built 100, formal/other built 150, informal settlements 250. Interpreters label all four
+epochs with the Accra codes (1/2/3/9) AND the informal settlement yes/no attribute in one pass.
+The six test-city packs of Dec 2026 split the informal settlement stratum in two (125 + 125) with an auxiliary narrow-informal
 map (archive/core_informal/); the stratum sizes N_h in each key keep the estimators correct either way.
 
 Stage: 15 (transfer test: one blind validation pack per city).
-Inputs:  {WORK}/ids_2023.tif (zero-shot IDS map of the city).
+Inputs:  {WORK}/informal_2023.tif (zero-shot informal settlement map of the city).
 Outputs: {MULTI_DIR}/<city>/validation/: validation_cells.gpkg and .kml, one blank label sheet per interpreter
          (validation_labels_KO.csv, _YB.csv), and analyst_only/validation_key.csv (never sent).
 Protocol for the interpreters: docs/protocols/04_transfer_city_labelling.md.
@@ -21,9 +21,9 @@ from common import *
 
 OUT = f"{MULTI_DIR}/{CITY}/validation/"
 os.makedirs(OUT + "analyst_only", exist_ok=True)
-with rasterio.open(f"{WORK}/ids_2023.tif") as r:
+with rasterio.open(f"{WORK}/informal_2023.tif") as r:
     B = r.read(4)
-# Stratum of each cell from the zero-shot map: 0 non-built, 1 formal/other built, 2 IDS.
+# Stratum of each cell from the zero-shot map: 0 non-built, 1 formal/other built, 2 informal settlements.
 strat = np.full(B.shape, -1)
 strat[B == 0] = 0
 strat[B == 1] = 1
@@ -31,7 +31,7 @@ strat[B == 2] = 2
 NAMES = [
     "non-built",
     "formal/other built",
-    "informal and deprived settlements",
+    "informal settlements",
 ]
 NS = [100, 150, 250]  # cells drawn per stratum (fewer if a stratum is smaller)
 rng = np.random.default_rng(2026)
@@ -60,10 +60,10 @@ K["lat"] = g.geometry.centroid.y.round(6).values
 K.to_csv(OUT + "analyst_only/validation_key.csv", index=False)
 g.to_file(OUT + "validation_cells.gpkg", driver="GPKG")
 g.to_file(OUT + "validation_cells.kml", driver="KML")
-# Blank sheet: for every epoch a code (1/2/3/9), IDS yes/no, image date and confidence.
+# Blank sheet: for every epoch a code (1/2/3/9), informal settlement yes/no, image date and confidence.
 F = K[["cell_id", "batch", "lon", "lat"]].copy()
 for e in EPOCHS:
-    for c in ["label", "ids", "image_date", "confidence"]:
+    for c in ["label", "informal", "image_date", "confidence"]:
         F[f"{c}_{e}"] = ""
 F["flag"] = ""
 F["interpreter"] = ""

@@ -1,21 +1,21 @@
-# Accra validation, round 3: informal and deprived settlements (IDS)
+# Accra validation, round 3: informal settlements
 
 ## 1. What you are asked
 
 You have already labelled 1,830 cells (V0001–V1100 and W0001–W0730) for 2017, 2020, 2023 and 2026. For every cell-year you coded **2 (formal/other)**, answer one question:
 
-> **Is this cell part of informal and deprived settlements (IDS)? Y or N.**
+> **Is this cell part of informal settlements? Y or N.**
 
-IDS is a **wider** category than the narrow informal class (code 3). It includes every informal settlement. It also includes dense, crowded, hard-to-reach neighbourhoods that have some formal features, for example a street grid or legal plots, and that you therefore did not call informal.
+Informal settlements is a **wider** category than the narrow informal class (code 3). It includes every informal settlement. It also includes dense, crowded, hard-to-reach neighbourhoods that have some formal features, for example a street grid or legal plots, and that you therefore did not call informal.
 
 Do **not** change your earlier codes (the `your_code_` columns). If you now think an earlier code was wrong, write that in `notes`.
 
 ## 2. What is prefilled
 
-| Your earlier code | `ids_` column | Action |
+| Your earlier code | `informal_` column | Action |
 |---|---|---|
 | 1 non-built | `N` | none |
-| 3 informal | `Y` | none (all informal settlement is IDS) |
+| 3 informal | `Y` | none (all informal settlement is informal settlements) |
 | 9 / no image | `-` | none |
 | **2 formal/other** | **blank** | **answer Y or N** |
 
@@ -41,7 +41,7 @@ Record the indicators that are true in `notes` as digits, for example `1,3,4`. T
 
 | Situation | Answer |
 |---|---|
-| Dense **compound-house** neighbourhood on a street grid with car access (you coded 2 under the round-2 rule) | **Y** if indicators 1, 4 and 5 are true. This is the main group IDS adds to code 3. |
+| Dense **compound-house** neighbourhood on a street grid with car access (you coded 2 under the round-2 rule) | **Y** if indicators 1, 4 and 5 are true. This is the main group informal settlement adds to code 3. |
 | Older planned estate that has been heavily extended (boys' quarters, shops, rooms added until plots disappear) | **Y** if 3 or more indicators are true, otherwise **N**. |
 | Planned estate or gated community, regular plots, car access, gardens | **N** |
 | Low-density detached houses, including unfinished ones and walled empty plots on the fringe | **N** (indicator 1 is false) |
@@ -54,16 +54,16 @@ Record the indicators that are true in `notes` as digits, for example `1,3,4`. T
 
 ## 6. Confidence
 
-`ids_conf_YYYY`: 1 = unsure, 2 = fairly sure, 3 = sure.
+`informal_conf_YYYY`: 1 = unsure, 2 = fairly sure, 3 = sure.
 
 ## 7. Steps
 
 1. Work through your own form **independently**. Do not discuss individual cells with the other interpreter, and do not look at the project's maps.
 2. Do the years in this order: **2023, then 2017, then 2026, then 2020.** In most cells the fabric does not change. Once a year is decided, check the other years and copy the answer if nothing has changed.
-3. Return `ids_labels_KO.csv` or `ids_labels_YB.csv` with the same file name.
+3. Return `informal_labels_KO.csv` or `informal_labels_YB.csv` with the same file name.
 
 ## 8. Files
 
-- `ids_labels_KO.csv`, `ids_labels_YB.csv`: the forms.
-- `ids_cells_KO.kml/.gpkg` (1,095 cells) and `ids_cells_YB.kml/.gpkg` (1,102 cells): the cells **you** need to answer. Open your own file.
-- `ids_cells.kml/.gpkg`: both sets combined (1,173 cells), for the project team only.
+- `informal_labels_KO.csv`, `informal_labels_YB.csv`: the forms.
+- `informal_cells_KO.kml/.gpkg` (1,095 cells) and `informal_cells_YB.kml/.gpkg` (1,102 cells): the cells **you** need to answer. Open your own file.
+- `informal_cells.kml/.gpkg`: both sets combined (1,173 cells), for the project team only.

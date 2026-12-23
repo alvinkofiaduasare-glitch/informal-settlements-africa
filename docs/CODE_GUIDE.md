@@ -19,11 +19,11 @@ the columns or bands of a file mean. Codes used everywhere:
 
 | Code | Meaning |
 |---|---|
-| class 0 / 1 / 2 | non-built / formal or other built-up / informal and deprived settlements (IDS) |
+| class 0 / 1 / 2 | non-built / formal or other built-up / informal settlements |
 | 255 | no data (sea, outside the window, no image) |
-| interpreter codes 1 / 2 / 3 / 9 | non-built / formal-other built / informal on a narrow visual definition (always IDS) / no clear image |
-| IDS | informal and deprived settlements: at least three of five physical indicators (dense roofs with gaps under 3 m, no car access, no planned layout, small low-rise buildings, under 10% open space) |
-| ids_<year> | interpreter yes/no answer on IDS (older label sheets call this column duf_<year>; `ids_col()` in config.py accepts both) |
+| interpreter codes 1 / 2 / 3 / 9 | non-built / formal-other built / informal on a narrow visual definition (always informal settlements) / no clear image |
+| Informal settlements | informal settlements: at least three of five physical indicators (dense roofs with gaps under 3 m, no car access, no planned layout, small low-rise buildings, under 10% open space) |
+| informal_<year> | interpreter yes/no answer on informal settlements (older label sheets call this column duf_<year>; `informal_col()` in config.py accepts both) |
 | KO, YB | the two interpreters |
 | ZS, LOCO, LOCAL, LOCO+LOC | zero-shot, leave-one-city-out, local labels only, both combined |
 | epochs | 2017, 2020, 2023, 2026 (2026 = quarterly composites harmonised to annual) |
@@ -117,20 +117,20 @@ All maps use a 100 m grid in the equal-area projection EPSG:6933, so one cell is
 
 ## Stage 12. Archived: second-stage model for the narrow informal class
 
-Rounds 1 and 2 showed that the maps cover more than a narrow visual definition of informal settlement.
+Rounds 1 and 2 showed that the maps cover more than a narrow visual definition.
 A second-stage model for that narrow class did not reach useful accuracy, so the class was dropped and
-informal and deprived settlements (IDS) became the only mapped target. The scripts are kept in
+informal settlements became the only mapped target. The scripts are kept in
 `archive/core_informal/` (see its README) so that the reported result can be checked; they are not part
 of the pipeline.
 
-## Stages 13 and 14. Growth rings and IDS, Accra
+## Stages 13 and 14. Growth rings and informal settlements, Accra
 
 | Script | What it does |
 |---|---|
 | `pipeline/ring_growth.py` | Built-up area growth by distance from the centre. |
-| `pipeline/make_ids_pack.py` | Round 3 pack: a yes/no IDS question on the cells already labelled. |
-| `pipeline/validate_ids.py` | Accuracy, area and change of the IDS map. |
-| `pipeline/ids_threshold.py` | Checks whether a different probability cut improves the IDS map. |
+| `pipeline/make_informal_pack.py` | Round 3 pack: a yes/no informal settlement question on the cells already labelled. |
+| `pipeline/validate_informal.py` | Accuracy, area and change of the informal settlement map. |
+| `pipeline/informal_threshold.py` | Checks whether a different probability cut improves the informal settlement map. |
 
 ## Stages 15 and 16. Transfer to other cities
 
@@ -139,7 +139,7 @@ of the pipeline.
 | `scripts/run_city.sh` | Runs stages 1 to 3, the zero-shot maps and the interpreter pack for one city. |
 | `scripts/run_all_cities.sh` | Runs `run_city.sh` for the nine test cities. |
 | `pipeline/predict_transfer.py` | Zero-shot XGBoost maps of another city. |
-| `pipeline/predict_ids_transfer.py` | Zero-shot IDS maps of another city (XGBoost + U-Net ensemble). |
+| `pipeline/predict_informal_transfer.py` | Zero-shot informal settlement maps of another city (XGBoost + U-Net ensemble). |
 | `pipeline/make_city_pack.py` | Blind 500-cell interpreter pack per city. |
 | `pipeline/extract_labelled.py` | Feature rows at the labelled cells of one city. |
 | `pipeline/score_transfer.py` | Accuracy of the zero-shot maps against the local labels. |
@@ -149,7 +149,7 @@ of the pipeline.
 
 | Script | What it does |
 |---|---|
-| `pipeline/pooled_ids.py` | Pooled nine-city IDS model (the recommended model) and its maps for every city. |
+| `pipeline/pooled_informal.py` | Pooled nine-city informal settlement model (the recommended model) and its maps for every city. |
 | `pipeline/figures.py` | Report figures. |
 | `pipeline/make_deliverables.py` | The Accra data package (rasters, vectors, validation, tables, protocols, code). |
 
@@ -161,8 +161,8 @@ of the pipeline.
 | `release/add_ancillary.py` | Adds Accra building, terrain, anchor, road and district layers. |
 | `release/prepare_webmap_data.py` | Web map overlays, click-query images, sample cells and statistics. |
 | `release/get_districts.py` | Downloads district boundaries (Overture Maps divisions). |
-| `release/prepare_districts.py` | Built-up and IDS area per district and year. |
-| `release/make_github_release_assets.py` | Zips each city for the GitHub release `data-v2.0`. |
+| `release/prepare_districts.py` | Built-up and informal settlement area per district and year. |
+| `release/make_github_release_assets.py` | Zips each city for the GitHub release `data-v3.0`. |
 | `release/make_downloads_index.py` | Lists the release files and zips for the atlas Download dialog (`downloads.json`). |
 | `webmap/serve.py`, `webmap/start_atlas.command` | Runs the atlas on your own computer and local network. |
 | `webmap/site/js/app.js` | The atlas itself (map, districts, side panel, downloads). |

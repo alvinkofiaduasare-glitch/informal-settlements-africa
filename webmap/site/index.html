@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Informal and Deprived Settlements Atlas</title>
-  <meta name="description" content="District maps of informal and deprived settlements in ten African cities, 2017 to 2026.">
+  <title>Informal Settlements Atlas</title>
+  <meta name="description" content="District maps of informal settlements in ten African cities, 2017 to 2026.">
   <meta name="author" content="Alvin Kofi Adu-Asare">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
@@ -14,7 +14,7 @@
   <header class="bar">
     <a class="brand" href="#" id="home-link" aria-label="Back to all cities">
       <img src="img/favicon.svg" alt="" width="30" height="30">
-      <span>Informal and Deprived Settlements Atlas</span>
+      <span>Informal Settlements Atlas</span>
     </a>
 
     <div class="bar-city">
@@ -35,7 +35,7 @@
     <div id="map" aria-label="Map"></div>
 
     <section class="home-card" id="home-card" aria-labelledby="home-title">
-      <h1 id="home-title">Informal and deprived settlements in ten African cities</h1>
+      <h1 id="home-title">Informal settlements in ten African cities</h1>
       <p class="lead">Satellite-based maps from 2017 to 2026, summarised by district. Choose a city to start.</p>
       <div class="city-grid" id="city-grid"></div>
       <p class="fine">Checked cities were tested against about 500 cells labelled by two interpreters on high-resolution imagery. Unchecked cities are a first look.</p>
@@ -53,9 +53,9 @@
       </div>
       <div id="pix-opts" hidden>
         <div class="lc-title">Raster layers</div>
-        <label class="switch"><input type="checkbox" id="r-cls" checked><span class="track"></span><span>Built-up and informal and deprived settlements</span></label>
-        <div class="detail-legend"><span><i style="background:#3F6FA8"></i>Other built-up</span><span><i style="background:#D9962B"></i>Informal and deprived settlements</span></div>
-        <label class="switch"><input type="checkbox" id="r-prob"><span class="track"></span><span>Probability of informal and deprived settlements</span></label>
+        <label class="switch"><input type="checkbox" id="r-cls" checked><span class="track"></span><span>Built-up and informal settlements</span></label>
+        <div class="detail-legend"><span><i style="background:#3F6FA8"></i>Other built-up</span><span><i style="background:#D9962B"></i>Informal settlements</span></div>
+        <label class="switch"><input type="checkbox" id="r-prob"><span class="track"></span><span>Probability of informal settlements</span></label>
         <div class="detail-legend"><span class="pramp"><i></i>0.1 to 1.0</span></div>
         <label class="opacity">Opacity <input type="range" id="r-op" min="20" max="100" value="85"></label>
         <p class="hint">Click any cell to see its class in every year.</p>
@@ -94,7 +94,7 @@
       <li>Switch to <b>100 m raster</b> to see the satellite-based map cells behind the district totals, and click any cell for its history.</li>
     </ol>
     <h3>What is mapped</h3>
-    <p><b>Informal and deprived settlements (IDS)</b> are built-up areas that look dense, unplanned and hard to reach from above: closely packed roofs with narrow gaps, few drivable roads, no regular plot layout, small low-rise buildings and little open space. Classic informal settlements are part of this group, together with crowded old quarters and heavily infilled estates. The map describes physical form only, not tenure or household conditions.</p>
+    <p><b>Informal settlements</b> are built-up areas that look dense, unplanned and hard to reach from above: closely packed roofs with narrow gaps, few drivable roads, no regular plot layout, small low-rise buildings and little open space. Classic informal settlements are part of this group, together with crowded old quarters and heavily infilled estates. The map describes physical form only, not tenure or household conditions.</p>
     <p class="note">District figures add up map cells. Maps overstate change between years, so for official reporting use the city-wide sample estimates in the panel.</p>
   </dialog>
 
@@ -105,7 +105,7 @@
     <h3>Data</h3>
     <p>Sentinel-2 and Sentinel-1 imagery from Digital Earth Africa, Google Open Buildings, Overture Maps roads and administrative areas, and IDEAMAPS road-access data, all on a 100 m equal-area grid.</p>
     <h3>Models</h3>
-    <p>Informal and deprived settlements: a stacked model combining an XGBoost classifier and a ResNet-34 U-Net trained in Accra, with labels from the nine test cities (Accra uses its own ensemble).</p>
+    <p>Informal settlements: a stacked model combining an XGBoost classifier and a ResNet-34 U-Net trained in Accra, with labels from the nine test cities (Accra uses its own ensemble).</p>
     <h3>Districts</h3>
     <p>Boundaries come from Overture Maps (OpenStreetMap and geoBoundaries). Ghanaian cities use district assemblies, Nigerian cities local government areas, Nairobi sub-counties, Dar es Salaam municipal councils, Cape Town wards, Monrovia districts and Juba named neighbourhoods.</p>
     <p class="cite">Adu-Asare, A. K. (2026). <em>Which open-data method can map informal settlements across African cities?</em></p>

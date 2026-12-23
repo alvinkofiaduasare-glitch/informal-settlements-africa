@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Stage: 19 (seminar slides): map images for the deck.
 # Run from presentation/: python maps.py
-# Outputs: img/map_accra_2023.png, img/map_<city>_2023.png (pooled IDS map per city), img/africa_locator.png
+# Outputs: img/map_accra_2023.png, img/map_<city>_2023.png (pooled informal settlement map per city), img/africa_locator.png
 # and a dark-background version africa_locator_dark.png (needs dl/ne.geojson, Natural Earth countries).
 import sys
 from pathlib import Path
@@ -24,13 +24,13 @@ C = {
     "sea": "#DCE6EA",
     "nb": "#F1F0EA",
     "formal": "#9AA7B2",
-    "ids": "#E0A030",
+    "informal": "#E0A030",
     "star": "#B5381F",  # Accra marker on the locator map
 }
 
 
-# Turn an IDS class band into a 4-colour map:
-# 0 sea/no data, 1 non-built, 2 formal/other built, 3 informal and deprived settlements (IDS).
+# Turn an informal settlement class band into a 4-colour map:
+# 0 sea/no data, 1 non-built, 2 formal/other built, 3 informal settlements.
 def classmap(dpath, band=4):
     r = rasterio.open(dpath)
     a = r.read(band)
@@ -41,10 +41,10 @@ def classmap(dpath, band=4):
     return m, r
 
 
-cmap = ListedColormap([C["sea"], C["nb"], C["formal"], C["ids"]])
+cmap = ListedColormap([C["sea"], C["nb"], C["formal"], C["informal"]])
 # Accra
 base = f"{OUT_DIR}/deliverables_accra/01_rasters/"
-m, r = classmap(base + "ids_2023.tif")
+m, r = classmap(base + "informal_2023.tif")
 w = rasterio.open(f"{WORK_ROOT}/feat_s2_2023.tif").read(16)  # band 16 = MNDWI (water index)
 m[(w > 0) & (m == 1)] = 0  # non-built cells that are water are shown as sea
 m[~np.isfinite(w)] = 0
@@ -66,7 +66,7 @@ ax.plot([x0, x0 + 10000], [y0, y0], color=INK, lw=3, solid_capstyle="butt")
 ax.text(x0 + 5000, y0 + 900, "10 km", ha="center", color=INK, fontsize=11)
 fig.savefig("img/map_accra_2023.png", facecolor=C["sea"])
 plt.close(fig)
-# small multiples, pooled IDS 2023 (band 2 class)
+# small multiples, pooled informal settlements 2023 (band 2 class)
 # city id and display name of each small map
 cities = [
     ("kumasi", "Kumasi"),
@@ -76,9 +76,9 @@ cities = [
     ("capetown", "Cape Town"),
     ("juba", "Juba"),
 ]
-cm2 = ListedColormap([C["sea"], C["nb"], C["formal"], C["ids"]])
+cm2 = ListedColormap([C["sea"], C["nb"], C["formal"], C["informal"]])
 for k, n in cities:
-    r = rasterio.open(f"{MULTI_DIR}/{k}/maps/ids_pooled_2023.tif")
+    r = rasterio.open(f"{MULTI_DIR}/{k}/maps/informal_pooled_2023.tif")
     a = r.read(2)
     p = r.read(1)
     mm = np.zeros(a.shape, np.uint8)

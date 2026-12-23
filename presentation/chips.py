@@ -24,9 +24,9 @@ g = pd.read_csv("deck/example_candidates.csv").set_index("cell_id")
 picks = {
     "non-built": ["V0008", "V0012"],
     "formal": ["W0445", "V0906"],
-    "ids": ["W0473", "W0197", "W0248", "W0070"],
+    "informal": ["W0473", "W0197", "W0248", "W0070"],
 }
-col = {"non-built": "#7FA36B", "formal": "#6E8CA8", "ids": "#E0A030"}  # footprint colour per class
+col = {"non-built": "#7FA36B", "formal": "#6E8CA8", "informal": "#E0A030"}  # footprint colour per class
 r = rasterio.open(f"{DATA_ROOT}/s2/annual_2025.tif")
 # global stretch from a central sample
 W = from_bounds(-30000, 700000, -10000, 720000, r.transform)

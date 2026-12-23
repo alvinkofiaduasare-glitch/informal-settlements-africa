@@ -4,7 +4,7 @@
 data, tables, protocols, figures, code.
 
 Stage: 17 (deliverables: the Accra data package handed to users).
-Inputs:  final maps in {OUT_DIR}/maps and {WORK_ROOT} (IDS ensemble, XGBoost, U-Net), silver reference, context layers,
+Inputs:  final maps in {OUT_DIR}/maps and {WORK_ROOT} (informal settlement ensemble, XGBoost, U-Net), silver reference, context layers,
          districts, anchors, the interpreter labels of all three validation rounds, tables, protocols, figures.
 Outputs: {OUT_DIR}/deliverables_accra/ with 01_rasters, 02_vectors (GeoPackage + shapefiles), 03_validation,
          04_tables, 05_protocols, 06_figures, 07_code.
@@ -31,7 +31,7 @@ for d in [
 EP = [2017, 2020, 2023, 2026]
 X0, Y1 = -56000, 748900  # west and north edge of the Accra grid (EPSG:6933, metres)
 # Every output raster copies the grid and georeferencing of an existing 100 m map.
-with rasterio.open(P + "maps/ids_2023.tif") as r:
+with rasterio.open(P + "maps/informal_2023.tif") as r:
     prof = r.profile
     T = r.transform
 prof.update(compress="deflate", predictor=3, tiled=True, blockxsize=256, blockysize=256)
@@ -56,18 +56,18 @@ UF = {  # U-Net probability files per epoch (2026 = the harmonised CPU-predicted
     2026: "unetgpu_cpu/pred_unetgpu_2026h",
 }
 vec = {}  # polygons per layer, filled in the loop and saved as vectors below
-# For each epoch: IDS (ensemble), XGBoost and U-Net rasters, then polygons.
+# For each epoch: Informal settlements (ensemble), XGBoost and U-Net rasters, then polygons.
 for e in EP:
-    with rasterio.open(P + f"maps/ids_{e}.tif") as r:
+    with rasterio.open(P + f"maps/informal_{e}.tif") as r:
         B = r.read()
     wr(
-        f"ids_{e}.tif",
+        f"informal_{e}.tif",
         B,
         [
             "p_non_built",
             "p_formal_other_built",
-            "p_ids",
-            "class: 0 non-built, 1 formal/other built, 2 informal and deprived settlements",
+            "p_informal",
+            "class: 0 non-built, 1 formal/other built, 2 informal settlements",
         ],
     )
     with rasterio.open(P + f"maps/pred_s2-s1_pooled_XGB_{e}.tif") as r:
@@ -79,8 +79,8 @@ for e in EP:
         [
             "p_non_built",
             "p_formal_other_built",
-            "p_ids",
-            "sd_p_ids_5fold",
+            "p_informal",
+            "sd_p_informal_5fold",
             "normalised_entropy",
             "class",
         ],
@@ -96,11 +96,11 @@ for e in EP:
                 + np.where(np.isfinite(Uu[0]), 0, np.nan)[None],
             ]
         ),
-        ["p_non_built", "p_formal_other_built", "p_ids", "class"],
+        ["p_non_built", "p_formal_other_built", "p_informal", "class"],
     )
     # Turn class-2 cells of each layer into polygons (8-connected) with their area in hectares.
     for nm, cls in [
-        ("ids", B[3]),
+        ("informal", B[3]),
         ("built_up", np.where(np.isfinite(B[3]), (B[3] >= 1) * 2, np.nan)),
     ]:
         m = (cls == 2).astype("uint8")
@@ -140,7 +140,7 @@ if os.path.exists(GP):
 def save(gdf, layer, shp=True):
     gdf.to_file(GP, layer=layer, driver="GPKG")
     if shp:
-        gdf.to_file(O + f"02_vectors/shapefiles/{layer}.shp")
+        shp_safe(gdf).to_file(O + f"02_vectors/shapefiles/{layer}.shp")
 
 
 for nm, L in vec.items():
@@ -188,19 +188,19 @@ for rnd, d in [(1, "validation"), (2, "validation_round2")]:
         ],
         on="cell_id",
     )
-    # Add each interpreter's class label and image date per epoch, then their IDS yes/no answer (round 3).
+    # Add each interpreter's class label and image date per epoch, then their informal settlement yes/no answer (round 3).
     for i in ["KO", "YB"]:
         L = pd.read_csv(U1 + f"{d}/validation_labels_{i}.csv").set_index("cell_id")
         for e in EP:
             g[f"{i}_{e}"] = L.loc[g.cell_id, f"label_{e}"].values
             g[f"{i}_dt{e}"] = L.loc[g.cell_id, f"image_date_{e}"].astype(str).values
         D = pd.read_csv(
-            P + f"validation_ids/returned/ids_labels_{i}.csv",
+            P + f"validation_informal/returned/informal_labels_{i}.csv",
             keep_default_na=False,
             dtype=str,
         ).set_index("cell_id")
         for e in EP:
-            g[f"{i}_ids{e}"] = D.loc[g.cell_id, ids_col(D, e)].values
+            g[f"{i}_informal{e}"] = D.loc[g.cell_id, informal_col(D, e)].values
     g["round"] = rnd
     g["design"] = (
         "stratified by 2023 OOF XGBoost map"
@@ -234,8 +234,8 @@ for s, t in [
     ("validation/VALIDATION_PROTOCOL.docx", "protocol_round1.docx"),
     ("validation_round2/VALIDATION_PROTOCOL.docx", "protocol_round2.docx"),
     (
-        "validation_ids/IDS_PROTOCOL.docx",
-        "protocol_round3_ids.docx",
+        "validation_informal/INFORMAL_PROTOCOL.docx",
+        "protocol_round3_informal.docx",
     ),
 ]:
     shutil.copy(P + s, O + "05_protocols/" + t)

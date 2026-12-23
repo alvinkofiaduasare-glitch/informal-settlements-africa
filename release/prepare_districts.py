@@ -1,15 +1,15 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
 """District-level statistics for the web map: built-up area and area of informal and deprived
-settlements (IDS) per administrative unit and epoch, from the 100 m map products.
+settlements per administrative unit and epoch, from the 100 m map products.
 
 Units come from Overture Maps divisions (get_districts.py). The second administrative level is used
 where it splits the city; Cape Town and Juba use named neighbourhoods instead.
 
 Stage: 18 (web map districts; step 2 of 2, after get_districts.py).
 Inputs:  {DATA_ROOT}/districts/<city>.parquet, the 100 m class maps of each city (Accra: deliverables_accra rasters;
-         other cities: pooled IDS and zero-shot IDS maps in {MULTI_DIR}/<city>/maps), {WEB_DATA}/cities.json.
-Outputs: {WEB_DATA}/<city>/districts.geojson (km2 per unit and epoch: b = built, d = IDS, z = zero-shot IDS) and unit_name / n_units added to cities.json.
+         other cities: pooled informal settlements and zero-shot informal settlement maps in {MULTI_DIR}/<city>/maps), {WEB_DATA}/cities.json.
+Outputs: {WEB_DATA}/<city>/districts.geojson (km2 per unit and epoch: b = built, d = informal settlements, z = zero-shot informal settlements) and unit_name / n_units added to cities.json.
 Run:     python release/prepare_districts.py
 """
 
@@ -37,14 +37,14 @@ UNIT_NAME = {
 }
 
 
-# File patterns of the class maps per city. "d" = IDS map shown in the atlas (pooled 9-city model outside Accra),
-# "z" = zero-shot IDS.
+# File patterns of the class maps per city. "d" = informal settlement map shown in the atlas (pooled 9-city model outside Accra),
+# "z" = zero-shot informal settlements.
 def maps(city):
     if city == "accra":
         b = f"{OUT_DIR}/deliverables_accra/01_rasters"
-        return {"d": f"{b}/ids_{{e}}.tif"}
+        return {"d": f"{b}/informal_{{e}}.tif"}
     b = f"{MULTI_DIR}/{city}/maps"
-    return {"d": f"{b}/ids_pooled_{{e}}.tif", "z": f"{b}/ids_{{e}}.tif"}
+    return {"d": f"{b}/informal_pooled_{{e}}.tif", "z": f"{b}/informal_{{e}}.tif"}
 
 
 # Read the last band (the class band) of a map with its grid.

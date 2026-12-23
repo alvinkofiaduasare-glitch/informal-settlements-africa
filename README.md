@@ -13,9 +13,9 @@ The repository covers the whole chain: data download, feature building, a silver
 
 ## Main findings
 
-- **The mappable target is informal and deprived settlements (IDS).** IDS is built-up land with the physical form of informal and deprived neighbourhoods: dense roofs with narrow gaps, no car access, no planned layout, small low-rise buildings and little open space (at least three of five indicators). Classic informal settlements are part of IDS. The models reach about 80% of the agreement between two interpreters on this target, while a narrow visual definition of informal settlement could not be mapped reliably at 10 m.
+- **The mappable target is informal settlements.** informal settlements is built-up land with the physical form of informal and deprived neighbourhoods: dense roofs with narrow gaps, no car access, no planned layout, small low-rise buildings and little open space (at least three of five indicators). Classic informal settlements are part of informal settlements. The models reach about 80% of the agreement between two interpreters on this target, while a narrow visual definition could not be mapped reliably at 10 m.
 - **Pattern travels, spectra stay home.** A ResNet-34 U-Net, which learns spatial pattern from 10 m imagery, transferred from Accra to other regions. An XGBoost model on spectral features did well in West Africa but failed in East and Southern Africa.
-- **A few hundred local labels are enough to adapt.** Stacking the Accra models with local labels from about 500 cells lifted IDS F1 to between 0.53 and 0.91 in the nine test cities.
+- **A few hundred local labels are enough to adapt.** Stacking the Accra models with local labels from about 500 cells lifted informal settlement F1 to between 0.53 and 0.91 in the nine test cities.
 - **Change comes from the sample, not the map.** Differencing maps from separate epochs overstates change. Area and change are reported from paired sample labels with confidence intervals.
 
 ## Repository layout
@@ -27,7 +27,7 @@ pipeline/       every analysis step as a script (see run order below)
   cities.py     study windows for the transfer cities
 scripts/        shell drivers for the transfer cities
 release/        builds the public data release and the web map data
-webmap/         Informal and Deprived Settlements Atlas: static site plus a small local server
+webmap/         Informal Settlements Atlas: static site plus a small local server
 presentation/   figure and deck scripts for the seminar slides
 docs/protocols/ interpreter protocols for each labelling round
 docs/CODE_GUIDE.md  what every script does, its stage, inputs and outputs
@@ -130,16 +130,16 @@ python change_area.py pred_s2-s1_pooled_XGB oofall_s2-s1_pooled_XGB.npy
 python make_validation_pack.py   # round 1: 1,100 blind stratified cells
 python validate_visual.py        # accuracy and area against both interpreters (narrow informal class)
 python validate_round2.py        # round 2: 730 further cells (pack built by archive/core_informal/make_validation_round2.py)
-python make_ids_pack.py && python validate_ids.py        # round 3: IDS yes/no labels, accuracy, area and change
+python make_informal_pack.py && python validate_informal.py        # round 3: Informal settlement yes/no labels, accuracy, area and change
 python ring_growth.py && python scale_sensitivity.py
 python make_deliverables.py
 ```
 
 The interpreters follow the protocols in `docs/protocols/`. They never see the files under `analyst_only/`.
 
-Rounds 1 and 2 used a narrow visual definition of informal settlement (code 3). A second-stage model for that
+Rounds 1 and 2 used a narrow visual definition (code 3). A second-stage model for that
 narrow class did not reach useful accuracy and was dropped; its scripts are kept for the record in
-`archive/core_informal/` and are not part of the pipeline. Code 3 always counts as IDS.
+`archive/core_informal/` and are not part of the pipeline. Code 3 always counts as informal settlements.
 
 ### 6. Transfer to other cities
 
@@ -150,7 +150,7 @@ bash ../scripts/run_all_cities.sh        # zero-shot maps and a 500-cell blind p
 CITY=kumasi python extract_labelled.py   # repeat for each labelled city
 python score_transfer.py                 # zero-shot accuracy (Stehman estimator)
 python transfer_adapt.py                 # leave-one-city-out, local-only, combined, learning curve
-python pooled_ids.py train && python pooled_ids.py map
+python pooled_informal.py train && python pooled_informal.py map
 ```
 
 ### 7. Release and web map
@@ -174,7 +174,7 @@ python3 webmap/serve.py --data /path/to/informal_settlements_data
 
 It prints a local address and a network address. Anyone on the same network can open the network address. On a Mac you can also double-click `webmap/start_atlas.command`. See `webmap/README.md`.
 
-The same site can be published online with GitHub Pages: the workflow in `.github/workflows/pages.yml` deploys `webmap/site/` on every push to `main` once Settings > Pages > Source is set to "GitHub Actions". Downloads then link to the zips of a GitHub release tagged `data-v1.0`, built with `release/make_github_release_assets.py`. Step-by-step instructions are in `webmap/README.md`.
+The same site can be published online with GitHub Pages: the workflow in `.github/workflows/pages.yml` deploys `webmap/site/` on every push to `main` once Settings > Pages > Source is set to "GitHub Actions". Downloads then link to the zips of a GitHub release tagged `data-v3.0`, built with `release/make_github_release_assets.py`. Step-by-step instructions are in `webmap/README.md`.
 
 ## Citation
 

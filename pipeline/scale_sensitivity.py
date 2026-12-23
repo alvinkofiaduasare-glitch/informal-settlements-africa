@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Alvin Kofi Adu-Asare
 # SPDX-License-Identifier: MIT
-"""Scale sensitivity of the 100 m analytical unit: how much area of informal and deprived settlements (IDS) survives majority aggregation
+"""Scale sensitivity of the 100 m analytical unit: how much area of informal settlements survives majority aggregation
 to coarser cells, and how much lies in small patches.
 
 Stage: 9 (sensitivity analysis). Accra 2023.
-Inputs:  {OUT_DIR}/maps/ids_2023.tif (IDS map, band 4 = class).
+Inputs:  {OUT_DIR}/maps/informal_2023.tif (informal settlement map, band 4 = class).
 Outputs: {WORK_ROOT}/scale_sensitivity.json: patch sizes and the area kept at 200, 300 and 500 m cells.
 """
 
@@ -14,7 +14,7 @@ from scipy import ndimage
 
 out = {}
 for nm, f, b in [
-    ("ids", f"{OUT_DIR}/maps/ids_2023.tif", 4),  # (layer name, file, band holding the class)
+    ("informal", f"{OUT_DIR}/maps/informal_2023.tif", 4),  # (layer name, file, band holding the class)
 ]:
     with rasterio.open(f) as r:
         c = r.read(b)

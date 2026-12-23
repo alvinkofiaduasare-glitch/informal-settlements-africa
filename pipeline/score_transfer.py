@@ -3,7 +3,7 @@
 """Zero-shot transfer scoring: design-based (Stehman 2014) accuracy of the Accra models in each city against the
 blind interpreter labels. Strata come from the 2023 zero-shot map, so for every epoch and map the stratified
 estimator with weights N_h/n_h is used (map classes need not equal strata). SEs: stratified bootstrap (1,000).
-Reference per epoch: IDS = ids Y (label 3, the narrow informal class, implies Y); built = label 2 or 3; label 9 excluded.
+Reference per epoch: Informal settlements = ids Y (label 3, the narrow informal class, implies Y); built = label 2 or 3; label 9 excluded.
 Reference sets: each interpreter alone, and consensus (cells where both agree on that variable).
 
 Stage: 16 (transfer test: scoring of the zero-shot maps).
@@ -29,17 +29,17 @@ B = 1000  # bootstrap repetitions for the standard errors
 
 
 def maps(c, e, r, k):
-    # Yes/no map layers at the sample cells: IDS from the ensemble, XGBoost alone and U-Net alone, and built-up.
-    with rasterio.open(f"{WK}/{c}/ids_{e}.tif") as d:
+    # Yes/no map layers at the sample cells: Informal settlements from the ensemble, XGBoost alone and U-Net alone, and built-up.
+    with rasterio.open(f"{WK}/{c}/informal_{e}.tif") as d:
         ens = d.read(4)[r, k]
     with rasterio.open(f"{WK}/{c}/pred_xgb_{e}.tif") as d:
         xgb = d.read(6)[r, k]
     U = np.load(f"{WK}/{c}/pred_unetgpu_{UT[e]}.npy", mmap_mode="r")
     un = np.asarray(U[:, r, k]).argmax(0)
     return dict(
-        ids_ensemble=ens == 2,
-        ids_xgb=xgb == 2,
-        ids_unet=un == 2,
+        informal_ensemble=ens == 2,
+        informal_xgb=xgb == 2,
+        informal_unet=un == 2,
         built_ensemble=(ens == 1) | (ens == 2),
     )
 
@@ -93,37 +93,37 @@ for c in CITIES:
     for e in EP:
         M = maps(c, e, r, k)
         lab = {i: L[i][f"label_{e}"].astype(str).values for i in L}
-        ids = {i: L[i][ids_col(L[i], e)].astype(str).values for i in L}
+        ids = {i: L[i][informal_col(L[i], e)].astype(str).values for i in L}
         valid = {i: np.isin(lab[i], ["1", "2", "3"]) for i in L}  # codes 1-3 are usable; 9 or blank are not
         refs = {}
         for i in L:
             refs[i] = dict(
-                ids=(ids[i] == "Y") | (lab[i] == "3"),  # code 3 (narrow informal class) always counts as IDS
+                ids=(ids[i] == "Y") | (lab[i] == "3"),  # code 3 (narrow informal class) always counts as informal settlements
                 built=np.isin(lab[i], ["2", "3"]),
                 ok=valid[i],
             )
         both = valid["KO"] & valid["YB"]  # cells both interpreters could label
         a3 = both & (lab["KO"] == lab["YB"])
-        ad = both & (refs["KO"]["ids"] == refs["YB"]["ids"])
+        ad = both & (refs["KO"]["informal"] == refs["YB"]["informal"])
         agree.append(
             dict(
                 city=c,
                 epoch=e,
                 n_both=int(both.sum()),
                 kappa_label=cohen_kappa_score(lab["KO"][both], lab["YB"][both]),
-                kappa_ids=cohen_kappa_score(
-                    refs["KO"]["ids"][both], refs["YB"]["ids"][both]
+                kappa_informal=cohen_kappa_score(
+                    refs["KO"]["informal"][both], refs["YB"]["informal"][both]
                 ),
                 agree_label=a3.sum() / both.sum(),
-                agree_ids=ad.sum() / both.sum(),
+                agree_informal=ad.sum() / both.sum(),
             )
         )
         # Three reference sets; consensus keeps only cells where both agree on that variable.
         sets = {
-            "KO": {v: (refs["KO"][v], valid["KO"]) for v in ["ids", "built"]},
-            "YB": {v: (refs["YB"][v], valid["YB"]) for v in ["ids", "built"]},
+            "KO": {v: (refs["KO"][v], valid["KO"]) for v in ["informal", "built"]},
+            "YB": {v: (refs["YB"][v], valid["YB"]) for v in ["informal", "built"]},
             "consensus": {
-                "ids": (refs["KO"]["ids"], ad),
+                "informal": (refs["KO"]["informal"], ad),
                 "built": (
                     refs["KO"]["built"],
                     both & (refs["KO"]["built"] == refs["YB"]["built"]),

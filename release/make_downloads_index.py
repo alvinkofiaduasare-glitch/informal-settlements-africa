@@ -6,7 +6,7 @@ offers the zips attached to the GitHub release. This script writes both lists.
 Stage: 18 (web map downloads; after build_release.py, add_ancillary.py and make_github_release_assets.py).
 Usage:
     python3 release/make_downloads_index.py --data PATH/informal_settlements_data \\
-        --assets PATH/release_assets --out webmap/site/data/downloads.json [--tag data-v2.0]
+        --assets PATH/release_assets --out webmap/site/data/downloads.json [--tag data-v3.0]
 
 Author: Alvin Kofi Adu-Asare
 """
@@ -30,7 +30,7 @@ def main():
     ap.add_argument("--data", required=True)
     ap.add_argument("--assets", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--tag", default="data-v2.0")
+    ap.add_argument("--tag", default="data-v3.0")
     a = ap.parse_args()
     cities, shared = {}, []
     for city in sorted(os.listdir(a.data)):

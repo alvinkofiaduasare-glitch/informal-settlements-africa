@@ -57,7 +57,7 @@ an = gpd.read_file(f"{WORK_ROOT}/anchors.gpkg")
 an.to_file(f"{OUT}/shapefiles/anchor_neighbourhoods.shp")
 an.to_file(f"{OUT}/accra_ancillary.gpkg", layer="anchor_neighbourhoods")
 ds = gpd.read_file(f"{WORK_ROOT}/districts.gpkg")
-ds.to_file(f"{OUT}/shapefiles/districts.shp")
+shp_safe(ds).to_file(f"{OUT}/shapefiles/districts.shp")
 ds.to_file(f"{OUT}/accra_ancillary.gpkg", layer="districts")
 # Overture road segments, keeping only id, type, class and name (text columns for shapefile export).
 rd = gpd.read_parquet(f"{DATA_ROOT}/overture/segments.parquet")

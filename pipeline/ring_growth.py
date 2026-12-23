@@ -5,7 +5,7 @@ rounds 1 and 2 combined by inverse variance; compared with map totals per band.
 
 Stage: 13 (where growth happens: rings around the centre). Accra.
 Inputs:  round-1 and round-2 labels (validate_visual.py, validate_round2.py), {WORK_ROOT}/context.tif
-         (distance to the centre), ids_<year>.tif (for map totals).
+         (distance to the centre), informal_<year>.tif (for map totals).
 Outputs: {WORK_ROOT}/ring_growth_sample.csv (sample estimates per ring, interpreter and year, with 95 % CI
          and 2017-2026 change) and ring_growth_maps.csv (the same totals read from the maps).
 """
@@ -105,7 +105,7 @@ T = pd.DataFrame(rows)
 # Map totals per ring for comparison (map-based, not used for the change estimates).
 mp = []
 for e in [2017, 2026]:
-    with rasterio.open(f"{OUT_DIR}/maps/ids_{e}.tif") as r:
+    with rasterio.open(f"{OUT_DIR}/maps/informal_{e}.tif") as r:
         B = r.read(4)
     ring = np.digitize(Dk, bins) - 1
     for k, lab in enumerate(LAB):
@@ -114,7 +114,7 @@ for e in [2017, 2026]:
                 epoch=e,
                 band=lab,
                 map_built=((B >= 1) & (B < 255) & (ring == k)).sum() / 100,
-                map_ids=((B == 2) & (ring == k)).sum() / 100,
+                map_informal=((B == 2) & (ring == k)).sum() / 100,
             )
         )
 M = pd.DataFrame(mp)
@@ -143,7 +143,7 @@ for w in ["built-up"]:
     )
 print(
     M.pivot_table(
-        index="band", columns="epoch", values=["map_built", "map_ids"]
+        index="band", columns="epoch", values=["map_built", "map_informal"]
     )
     .reindex(LAB)
     .round(1)

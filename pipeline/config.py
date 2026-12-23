@@ -54,10 +54,25 @@ for _d in (DATA_ROOT, WORK_ROOT, OUT_DIR):
     os.makedirs(_d, exist_ok=True)
 
 
-def ids_col(df, epoch):
-    """Name of the IDS yes/no column for an epoch in a label table.
+def informal_col(df, epoch):
+    """Name of the informal settlement yes/no column for an epoch in a label table.
 
-    Released label tables use ids_<year>; label sheets returned before the renaming use duf_<year>
-    (the earlier name of the same yes/no question), so both are accepted.
+    Released label tables use informal_<year>. Label sheets as returned by the interpreters use
+    informal_<year> (rounds after 2026-12-16) or duf_<year> (earlier rounds): earlier names of the same
+    yes/no question, so all three are accepted.
     """
-    return f"ids_{epoch}" if f"ids_{epoch}" in df.columns else "duf" + f"_{epoch}"
+    for c in (f"informal_{epoch}", "informal" + f"_{epoch}", "duf" + f"_{epoch}"):
+        if c in df.columns:
+            return c
+    return "duf" + f"_{epoch}"
+
+
+def shp_safe(df):
+    """Shorten column names that exceed the 10-character limit of shapefile fields.
+
+    informal2017 -> inf2017, informalzs2017 -> infzs2017, KO_informal2017 -> KO_inf2017.
+    GeoPackage and CSV copies keep the full names.
+    """
+    import re
+    return df.rename(columns=lambda c: re.sub(r"^((?:KO|YB)_)?informal(zs)?(\d{4})$",
+                                              lambda m: (m.group(1) or "") + "inf" + (m.group(2) or "") + m.group(3), c))

@@ -7,7 +7,7 @@
   --bg: #f4f6f8;
   --card: #ffffff;
   --accent: #0f7f74;
-  --ids: #D9962B;
+  --informal: #D9962B;
   --built: #3F6FA8;
   --r: 14px;
   --shadow: 0 2px 6px rgba(15, 25, 35, .08), 0 10px 30px rgba(15, 25, 35, .10);
@@ -122,7 +122,7 @@ body.home .legend-card, body.home .side, body.home .play { display: none; }
 .rank .n { color: var(--ink-3); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .rank .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank .bar { position: relative; height: 18px; background: #f0f2f4; border-radius: 4px; overflow: hidden; }
-.rank .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ids); border-radius: 4px; }
+.rank .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--informal); border-radius: 4px; }
 .rank .bar { height: 10px; }
 .rank .val { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 13px; }
 .more { border: 0; background: none; color: var(--accent); font-weight: 650; cursor: pointer; padding: 6px; font-size: 13px; }
