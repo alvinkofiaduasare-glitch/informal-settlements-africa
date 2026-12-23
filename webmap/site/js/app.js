@@ -7,7 +7,7 @@
  */
 (() => {
   "use strict";
-  const V = "?v=2.0";  // data version: bump it when data files change so browsers do not mix cached old files with new ones
+  const V = "?v=3.0";  // data version: bump it when data files change so browsers do not mix cached old files with new ones
 
   // ------------------------------------------------------------------ constants
   const C = { informal: "#D9962B", built: "#3F6FA8", ink: "#18232e", ink3: "#7a8692", grid: "#edf0f3", accent: "#0f7f74" };  // colours of the map classes and the interface
